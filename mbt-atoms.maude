@@ -1,0 +1,846 @@
+--- Directly extracted observation/history helpers from test-goals.maude.
+--- No GP API transition rule is defined here.
+
+omod MBT-ATOM-USAGE-TRANSITION is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- GP 1.3.1 section 5.5.2, the four old-bit/requested-bit partitions.
+  --- A generated Profile module binds candidate codes to their actual input IR.
+  --- This observer does not supply calls or change the GP object's semantics.
+  op mbtRequirementInput : Nat -> MbtStep .
+
+  vars BIT OLD REQUESTED BEFORECODE RESTRICTCODE AFTERCODE CODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  var SLOT : Int .
+  var KIND : Type .
+  var RET : ReturnCode? .
+  vars CODES : MbtCodes .
+  vars EVENTS : MbtTrace .
+  vars BEFOREOBS AFTEROBS CALLOBS : MbtObservation .
+  vars BEFORESTEP RESTRICTSTEP AFTERSTEP STEP : MbtStep .
+  var VALUE : MbtValue .
+  var USAGES : Set{Usage} .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  --- Input codes run oldest first, while recorded observations run newest first.
+  op mbtRequirementReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtRequirementReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtRequirementReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtRequirementReverseCodes(CODES), CODE) .
+
+  op mbtRequirementPartition : Nat Nat Nat -> Bool .
+  eq mbtRequirementPartition(BIT, OLD, REQUESTED) =
+    ((BIT == 1) or (BIT == 2) or (BIT == 4) or (BIT == 8) or
+     (BIT == 16) or (BIT == 32) or (BIT == 64)) and
+    ((OLD == 0) or (OLD == 1)) and
+    ((REQUESTED == 0) or (REQUESTED == 1)) .
+
+  op mbtRequirementRefSlot : MbtValue -> Int .
+  eq mbtRequirementRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtRequirementRefSlot(VALUE) = -2 [owise] .
+  op mbtRequirementInfoSlot : MbtStep -> Int .
+  eq mbtRequirementInfoSlot(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT)) =
+    mbtRequirementRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtRequirementInfoSlot(STEP) = -2 [owise] .
+  op mbtRequirementRestrictSlot : MbtStep -> Int .
+  eq mbtRequirementRestrictSlot(mbtInvoke(RestrictObjectUsage1, mbtArgs(ARGS), OUTPUT)) =
+    mbtRequirementRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtRequirementRestrictSlot(STEP) = -2 [owise] .
+
+  op mbtRequirementMaskBit : MbtValue Nat Nat -> Bool .
+  ceq mbtRequirementMaskBit(mbtUsages(USAGES), BIT, REQUESTED) =
+    (((mbtUsageMask(USAGES) quo BIT) rem 2) == REQUESTED) if BIT > 0 .
+  eq mbtRequirementMaskBit(VALUE, BIT, REQUESTED) = false [owise] .
+  op mbtRequirementRequestedBit : MbtStep Nat Nat -> Bool .
+  eq mbtRequirementRequestedBit(mbtInvoke(RestrictObjectUsage1, mbtArgs(ARGS), OUTPUT),
+       BIT, REQUESTED) =
+    mbtRequirementMaskBit(mbtArgValue("objectUsage", ARGS), BIT, REQUESTED) .
+  eq mbtRequirementRequestedBit(STEP, BIT, REQUESTED) = false [owise] .
+
+  op mbtRequirementBefore : MbtObservation Nat Nat -> Bool .
+  ceq mbtRequirementBefore(mbtInfoReturned(success, KIND, SIZE, MAXSIZE,
+       USAGE, DATASIZE, POSITION), BIT, OLD) =
+    (((USAGE quo BIT) rem 2) == OLD) if BIT > 0 .
+  eq mbtRequirementBefore(BEFOREOBS, BIT, OLD) = false [owise] .
+  op mbtRequirementSameInput : MbtStep MbtStep Nat Nat -> Bool .
+  eq mbtRequirementSameInput(BEFORESTEP, RESTRICTSTEP, BIT, REQUESTED) =
+    (mbtRequirementInfoSlot(BEFORESTEP) >= 0) and
+    (mbtRequirementInfoSlot(BEFORESTEP) == mbtRequirementRestrictSlot(RESTRICTSTEP)) and
+    mbtRequirementRequestedBit(RESTRICTSTEP, BIT, REQUESTED) .
+  op mbtRequirementSameProbe : MbtStep MbtStep -> Bool .
+  eq mbtRequirementSameProbe(BEFORESTEP, AFTERSTEP) =
+    (mbtRequirementInfoSlot(BEFORESTEP) >= 0) and
+    (mbtRequirementInfoSlot(BEFORESTEP) == mbtRequirementInfoSlot(AFTERSTEP)) .
+
+  op mbtRequirementAbnormal : MbtObservation -> Bool .
+  eq mbtRequirementAbnormal(mbtPanicked) = true .
+  eq mbtRequirementAbnormal(mbtReturned(RET)) = (RET =/= success) .
+  eq mbtRequirementAbnormal(CALLOBS) = false [owise] .
+
+  --- A Restrict error/Panic is a completed exercise even without a post-probe.
+  --- It must not disappear just because an expected successful return is absent.
+  op mbtRequirementAbnormalCall : MbtCodes MbtTrace Nat Nat Nat -> Bool .
+  eq mbtRequirementAbnormalCall(
+       mbtCode(RESTRICTCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), BIT, OLD, REQUESTED) =
+    mbtRequirementSameInput(mbtRequirementInput(BEFORECODE),
+      mbtRequirementInput(RESTRICTCODE), BIT, REQUESTED) and
+    mbtRequirementBefore(BEFOREOBS, BIT, OLD) and
+    mbtRequirementAbnormal(CALLOBS) .
+  eq mbtRequirementAbnormalCall(CODES, EVENTS, BIT, OLD, REQUESTED) = false [owise] .
+
+  --- After a successful Restrict, observe the following Info response, including
+  --- an error or Panic. Neither Info success nor usage_after=usage_before&mask
+  --- is a target condition: those are independent oracle assertions.
+  op mbtRequirementPostProbe : MbtCodes MbtTrace Nat Nat Nat -> Bool .
+  eq mbtRequirementPostProbe(
+       mbtCode(AFTERCODE, mbtCode(RESTRICTCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(mbtReturned(success), mbtEvent(BEFOREOBS, EVENTS))),
+       BIT, OLD, REQUESTED) =
+    mbtRequirementSameInput(mbtRequirementInput(BEFORECODE),
+      mbtRequirementInput(RESTRICTCODE), BIT, REQUESTED) and
+    mbtRequirementSameProbe(mbtRequirementInput(BEFORECODE),
+      mbtRequirementInput(AFTERCODE)) and
+    mbtRequirementBefore(BEFOREOBS, BIT, OLD) .
+  eq mbtRequirementPostProbe(CODES, EVENTS, BIT, OLD, REQUESTED) = false [owise] .
+
+endom
+
+omod MBT-ATOM-USAGE-RESET is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- GP 1.3.1 section 5.6.3: Reset restores usage rights on the valid
+  --- uninitialized transient-object fixture. A generated Profile module binds
+  --- candidate codes to actual input IR; this observer supplies no API calls.
+  op mbtResetInput : Nat -> MbtStep .
+
+  vars BIT BEFORECODE RESETCODE AFTERCODE CODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  var SLOT : Int .
+  var KIND : Type .
+  var RET : ReturnCode? .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS AFTEROBS CALLOBS : MbtObservation .
+  vars BEFORESTEP RESETSTEP AFTERSTEP STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  --- Input codes are chronological and recorded observations are reversed.
+  op mbtResetReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtResetReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtResetReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtResetReverseCodes(CODES), CODE) .
+
+  op mbtResetValidBit : Nat -> Bool .
+  eq mbtResetValidBit(BIT) =
+    (BIT == 1) or (BIT == 2) or (BIT == 4) or (BIT == 8) or
+    (BIT == 16) or (BIT == 32) or (BIT == 64) .
+
+  op mbtResetRefSlot : MbtValue -> Int .
+  eq mbtResetRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtResetRefSlot(VALUE) = -2 [owise] .
+  op mbtResetInfoSlot : MbtStep -> Int .
+  eq mbtResetInfoSlot(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT)) =
+    mbtResetRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtResetInfoSlot(STEP) = -2 [owise] .
+  op mbtResetCallSlot : MbtStep -> Int .
+  eq mbtResetCallSlot(mbtInvoke(ResetTransientObject, mbtArgs(ARGS), OUTPUT)) =
+    mbtResetRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtResetCallSlot(STEP) = -2 [owise] .
+
+  --- Only the pre-state bit is a goal condition. All post-state values and
+  --- the key-material/metadata assertions belong to the independent oracle.
+  op mbtResetBefore : MbtObservation Nat -> Bool .
+  ceq mbtResetBefore(mbtInfoReturned(success, KIND, SIZE, MAXSIZE,
+       USAGE, DATASIZE, POSITION), BIT) =
+    (((USAGE quo BIT) rem 2) == 0) if BIT > 0 .
+  eq mbtResetBefore(BEFOREOBS, BIT) = false [owise] .
+  op mbtResetSameInput : MbtStep MbtStep -> Bool .
+  eq mbtResetSameInput(BEFORESTEP, RESETSTEP) =
+    (mbtResetInfoSlot(BEFORESTEP) >= 0) and
+    (mbtResetInfoSlot(BEFORESTEP) == mbtResetCallSlot(RESETSTEP)) .
+  op mbtResetSameProbe : MbtStep MbtStep -> Bool .
+  eq mbtResetSameProbe(BEFORESTEP, AFTERSTEP) =
+    (mbtResetInfoSlot(BEFORESTEP) >= 0) and
+    (mbtResetInfoSlot(BEFORESTEP) == mbtResetInfoSlot(AFTERSTEP)) .
+
+  --- Reset is void. Panic or an unexpected non-void modeled return still
+  --- completes observation; neither may be hidden by asking for a post-Info.
+  op mbtResetAbnormal : MbtObservation -> Bool .
+  eq mbtResetAbnormal(mbtPanicked) = true .
+  eq mbtResetAbnormal(mbtReturned(RET)) = (RET =/= noReturnCode) .
+  eq mbtResetAbnormal(CALLOBS) = false [owise] .
+
+  op mbtResetAbnormalCall : MbtCodes MbtTrace Nat -> Bool .
+  eq mbtResetAbnormalCall(
+       mbtCode(RESETCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), BIT) =
+    mbtResetSameInput(mbtResetInput(BEFORECODE), mbtResetInput(RESETCODE)) and
+    mbtResetBefore(BEFOREOBS, BIT) and mbtResetAbnormal(CALLOBS) .
+  eq mbtResetAbnormalCall(CODES, EVENTS, BIT) = false [owise] .
+
+  --- A normal void return needs a same-object Info response afterward.
+  --- Info SUCCESS, restored usage, and unchanged metadata are not filters.
+  op mbtResetPostProbe : MbtCodes MbtTrace Nat -> Bool .
+  eq mbtResetPostProbe(
+       mbtCode(AFTERCODE, mbtCode(RESETCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(mbtReturned(noReturnCode),
+         mbtEvent(BEFOREOBS, EVENTS))), BIT) =
+    mbtResetSameInput(mbtResetInput(BEFORECODE), mbtResetInput(RESETCODE)) and
+    mbtResetSameProbe(mbtResetInput(BEFORECODE), mbtResetInput(AFTERCODE)) and
+    mbtResetBefore(BEFOREOBS, BIT) .
+  eq mbtResetPostProbe(CODES, EVENTS, BIT) = false [owise] .
+
+endom
+
+omod MBT-ATOM-NULL-RESPONSE is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- GP 5.5.1/5.5.2 NULL-handle contracts. Observe the selected NULL call's
+  --- raw response; Panic is an oracle expectation, never a target filter.
+  op mbtNullInput : Nat -> MbtStep .
+  vars CODE : Nat .
+  var API : TeeApi .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var STEP : MbtStep .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtNullReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtNullReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtNullReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtNullReverseCodes(CODES), CODE) .
+  op mbtNullCallMatches : MbtStep TeeApi -> Bool .
+  eq mbtNullCallMatches(mbtInvoke(API, mbtArgs(ARGS), OUTPUT), API) =
+    ((API == GetObjectInfo1) or (API == RestrictObjectUsage1)) and
+    (mbtArgValue("object", ARGS) == mbtRef(-1)) .
+  eq mbtNullCallMatches(STEP, API) = false [owise] .
+  op mbtNullCallObserved : MbtCodes MbtTrace TeeApi -> Bool .
+  eq mbtNullCallObserved(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), API) =
+    mbtNullCallMatches(mbtNullInput(CODE), API) .
+  eq mbtNullCallObserved(CODES, EVENTS, API) = false [owise] .
+endom
+
+omod MBT-ATOM-NULL-NOOP is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- GP 5.6.2/5.6.3 NULL no-op, projected onto one independently live object.
+  --- A cleared watched bit makes the fixture nontrivial. Raw abnormal results
+  --- remain observed; the metadata equality assertion is only in the oracle.
+  op mbtNoopInput : Nat -> MbtStep .
+  vars BIT CODE BEFORECODE CALLCODE AFTERCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  vars SLOT WATCH : Int .
+  var API : TeeApi .
+  var KIND : Type .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS CALLOBS AFTEROBS OBS : MbtObservation .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtNoopReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtNoopReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtNoopReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtNoopReverseCodes(CODES), CODE) .
+  op mbtNoopValidBit : Nat -> Bool .
+  eq mbtNoopValidBit(BIT) =
+    (BIT == 1) or (BIT == 2) or (BIT == 4) or (BIT == 8) or
+    (BIT == 16) or (BIT == 32) or (BIT == 64) .
+  op mbtNoopRefSlot : MbtValue -> Int .
+  eq mbtNoopRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtNoopRefSlot(VALUE) = -2 [owise] .
+  op mbtNoopInfoSlot : MbtStep -> Int .
+  eq mbtNoopInfoSlot(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT)) =
+    mbtNoopRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtNoopInfoSlot(STEP) = -2 [owise] .
+  op mbtNoopCallMatches : MbtStep TeeApi -> Bool .
+  eq mbtNoopCallMatches(mbtInvoke(API, mbtArgs(ARGS), OUTPUT), API) =
+    ((API == FreeTransientObject) or (API == ResetTransientObject)) and
+    (mbtArgValue("object", ARGS) == mbtRef(-1)) .
+  eq mbtNoopCallMatches(STEP, API) = false [owise] .
+  op mbtNoopBefore : MbtObservation Nat -> Bool .
+  ceq mbtNoopBefore(mbtInfoReturned(success, KIND, SIZE, MAXSIZE,
+       USAGE, DATASIZE, POSITION), BIT) =
+    (((USAGE quo BIT) rem 2) == 0) if BIT > 0 .
+  eq mbtNoopBefore(BEFOREOBS, BIT) = false [owise] .
+  op mbtNoopNormal : MbtObservation -> Bool .
+  eq mbtNoopNormal(mbtReturned(noReturnCode)) = true .
+  eq mbtNoopNormal(OBS) = false [owise] .
+  op mbtNoopAbnormalCall : MbtCodes MbtTrace TeeApi Int Nat -> Bool .
+  eq mbtNoopAbnormalCall(
+       mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), API, WATCH, BIT) =
+    (WATCH >= 0) and (mbtNoopInfoSlot(mbtNoopInput(BEFORECODE)) == WATCH) and
+    mbtNoopCallMatches(mbtNoopInput(CALLCODE), API) and
+    mbtNoopBefore(BEFOREOBS, BIT) and not mbtNoopNormal(CALLOBS) .
+  eq mbtNoopAbnormalCall(CODES, EVENTS, API, WATCH, BIT) = false [owise] .
+  op mbtNoopPostProbe : MbtCodes MbtTrace TeeApi Int Nat -> Bool .
+  eq mbtNoopPostProbe(
+       mbtCode(AFTERCODE, mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(mbtReturned(noReturnCode),
+         mbtEvent(BEFOREOBS, EVENTS))), API, WATCH, BIT) =
+    (WATCH >= 0) and (mbtNoopInfoSlot(mbtNoopInput(BEFORECODE)) == WATCH) and
+    (mbtNoopInfoSlot(mbtNoopInput(AFTERCODE)) == WATCH) and
+    mbtNoopCallMatches(mbtNoopInput(CALLCODE), API) and mbtNoopBefore(BEFOREOBS, BIT) .
+  eq mbtNoopPostProbe(CODES, EVENTS, API, WATCH, BIT) = false [owise] .
+endom
+
+omod MBT-ATOM-OBJECT-INDEPENDENCE is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- A derived frame-property objective: a valid operation on one independently
+  --- allocated object must preserve the public metadata of the other object.
+  --- The binding compiler requires distinct slots and require-bound inputs.
+  --- The actual oracle separately establishes actor liveness from the prefix.
+  op mbtIsolationInput : Nat -> MbtStep .
+  vars BIT CODE BEFORECODE CALLCODE AFTERCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  vars SLOT ACTOR WATCH : Int .
+  var API : TeeApi .
+  var KIND : Type .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS CALLOBS AFTEROBS OBS : MbtObservation .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtIsolationReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtIsolationReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtIsolationReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtIsolationReverseCodes(CODES), CODE) .
+  op mbtIsolationValidBit : Nat -> Bool .
+  eq mbtIsolationValidBit(BIT) =
+    (BIT == 1) or (BIT == 2) or (BIT == 4) or (BIT == 8) or
+    (BIT == 16) or (BIT == 32) or (BIT == 64) .
+  op mbtIsolationRefSlot : MbtValue -> Int .
+  eq mbtIsolationRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtIsolationRefSlot(VALUE) = -2 [owise] .
+  op mbtIsolationInfoSlot : MbtStep -> Int .
+  eq mbtIsolationInfoSlot(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT)) =
+    mbtIsolationRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtIsolationInfoSlot(STEP) = -2 [owise] .
+  op mbtIsolationCallMatches : MbtStep TeeApi Int -> Bool .
+  eq mbtIsolationCallMatches(mbtInvoke(API, mbtArgs(ARGS), OUTPUT), API, ACTOR) =
+    ((API == RestrictObjectUsage1) or (API == ResetTransientObject) or
+     (API == FreeTransientObject)) and (ACTOR >= 0) and
+    (mbtIsolationRefSlot(mbtArgValue("object", ARGS)) == ACTOR) .
+  eq mbtIsolationCallMatches(STEP, API, ACTOR) = false [owise] .
+  op mbtIsolationBefore : MbtObservation Nat -> Bool .
+  ceq mbtIsolationBefore(mbtInfoReturned(success, KIND, SIZE, MAXSIZE,
+       USAGE, DATASIZE, POSITION), BIT) =
+    (((USAGE quo BIT) rem 2) == 0) if BIT > 0 .
+  eq mbtIsolationBefore(BEFOREOBS, BIT) = false [owise] .
+  op mbtIsolationNormal : TeeApi MbtObservation -> Bool .
+  eq mbtIsolationNormal(RestrictObjectUsage1, mbtReturned(success)) = true .
+  eq mbtIsolationNormal(ResetTransientObject, mbtReturned(noReturnCode)) = true .
+  eq mbtIsolationNormal(FreeTransientObject, mbtReturned(noReturnCode)) = true .
+  eq mbtIsolationNormal(API, OBS) = false [owise] .
+  op mbtIsolationAbnormalCall : MbtCodes MbtTrace TeeApi Int Int Nat -> Bool .
+  eq mbtIsolationAbnormalCall(
+       mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), API, ACTOR, WATCH, BIT) =
+    (WATCH >= 0) and (ACTOR =/= WATCH) and
+    (mbtIsolationInfoSlot(mbtIsolationInput(BEFORECODE)) == WATCH) and
+    mbtIsolationCallMatches(mbtIsolationInput(CALLCODE), API, ACTOR) and
+    mbtIsolationBefore(BEFOREOBS, BIT) and not mbtIsolationNormal(API, CALLOBS) .
+  eq mbtIsolationAbnormalCall(CODES, EVENTS, API, ACTOR, WATCH, BIT) = false [owise] .
+  op mbtIsolationPostProbe : MbtCodes MbtTrace TeeApi Int Int Nat -> Bool .
+  eq mbtIsolationPostProbe(
+       mbtCode(AFTERCODE, mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS))),
+       API, ACTOR, WATCH, BIT) =
+    (WATCH >= 0) and (ACTOR =/= WATCH) and
+    (mbtIsolationInfoSlot(mbtIsolationInput(BEFORECODE)) == WATCH) and
+    (mbtIsolationInfoSlot(mbtIsolationInput(AFTERCODE)) == WATCH) and
+    mbtIsolationCallMatches(mbtIsolationInput(CALLCODE), API, ACTOR) and
+    mbtIsolationBefore(BEFOREOBS, BIT) and mbtIsolationNormal(API, CALLOBS) .
+  eq mbtIsolationPostProbe(CODES, EVENTS, API, ACTOR, WATCH, BIT) = false [owise] .
+endom
+
+omod MBT-TOY-TEST-POPULATE-COMMON is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- Shared observation vocabulary for the two Populate contracts. Candidate
+  --- calls remain supplied exclusively by the Profile, in arbitrary order.
+  op mbtPopulateInput : Nat -> MbtStep .
+  op mbtPopulateReverseCodes : MbtCodes -> MbtCodes .
+  op mbtPopulateRefSlot : MbtValue -> Int .
+  op mbtPopulateSlot : TeeApi MbtStep -> Int .
+  op mbtPopulateOutputSlot : String MbtOutputs -> Int .
+  op mbtPopulateBoundary : MbtStep Int -> Bool .
+  op mbtPopulateMaterial : MbtStep -> MbtValue .
+  op mbtPopulatePriorMaterial : MbtCodes MbtTrace Int -> MbtValue .
+  op mbtPopulateNormal : MbtObservation -> Bool .
+  op mbtPopulateNormalVoid : MbtObservation -> Bool .
+  op mbtPopulateNormalInfo : MbtObservation -> Bool .
+  vars CODE : Nat .
+  vars CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars SLOT WATCH : Int .
+  vars NAME OTHERNAME : String .
+  var VALUE : MbtValue .
+  var STEP : MbtStep .
+  var API : TeeApi .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var OBS : MbtObservation .
+  var KIND : Type .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+
+  eq mbtPopulateReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtPopulateReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtPopulateReverseCodes(CODES), CODE) .
+  eq mbtPopulateRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtPopulateRefSlot(VALUE) = -2 [owise] .
+  eq mbtPopulateSlot(API, mbtInvoke(API, mbtArgs(ARGS), OUTPUT)) =
+    mbtPopulateRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtPopulateSlot(API, STEP) = -2 [owise] .
+  eq mbtPopulateOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtPopulateOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtPopulateOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtPopulateOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+  eq mbtPopulateBoundary(mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), mbtBind(OUTPUTS)), WATCH) =
+    (mbtPopulateOutputSlot("object", OUTPUTS) == WATCH) .
+  eq mbtPopulateBoundary(STEP, WATCH) =
+    (mbtPopulateSlot(ResetTransientObject, STEP) == WATCH) or
+    (mbtPopulateSlot(FreeTransientObject, STEP) == WATCH) [owise] .
+  eq mbtPopulateMaterial(mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT)) =
+    mbtArgValue("attrs", ARGS) .
+  eq mbtPopulateMaterial(STEP) = mbtMissing [owise] .
+
+  --- The latest successful Populate since the last Reset/free/reallocation
+  --- establishes the initialized precondition. Merely different slot numbers
+  --- or an earlier success before a lifecycle boundary is insufficient.
+  eq mbtPopulatePriorMaterial(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    if mbtPopulateBoundary(mbtPopulateInput(CODE), WATCH) then mbtMissing
+    else if (mbtPopulateSlot(PopulateTransientObject, mbtPopulateInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success))
+      then mbtPopulateMaterial(mbtPopulateInput(CODE))
+      else mbtPopulatePriorMaterial(CODES, EVENTS, WATCH) fi fi .
+  eq mbtPopulatePriorMaterial(CODES, EVENTS, WATCH) = mbtMissing [owise] .
+  eq mbtPopulateNormal(mbtReturned(success)) = true .
+  eq mbtPopulateNormal(OBS) = false [owise] .
+  eq mbtPopulateNormalVoid(mbtReturned(noReturnCode)) = true .
+  eq mbtPopulateNormalVoid(OBS) = false [owise] .
+  eq mbtPopulateNormalInfo(mbtInfoReturned(success, KIND, SIZE, MAXSIZE, USAGE,
+       DATASIZE, POSITION)) = true .
+  eq mbtPopulateNormalInfo(OBS) = false [owise] .
+endom
+
+omod MBT-ATOM-POPULATE-LIFECYCLE is
+  pr MBT-TOY-TEST-POPULATE-COMMON .
+
+  --- GP 5.6.3/5.6.4: an initialized AES object with a restricted usage bit is
+  --- Reset, observed, then populated with different explicit key material and
+  --- observed again. The oracle checks returns, size  N -> 0 -> M and rights.
+  --- Raw abnormal Reset/Info/repopulation responses remain completed exercises.
+  --- A wrong normal metadata value is not filtered out by the target.
+  op mbtPopulateLifecycleValidBit : Nat -> Bool .
+  op mbtPopulateLifecycleBefore : MbtCodes MbtTrace Int Nat -> Bool .
+  op mbtPopulateLifecycleProtocol : MbtCodes MbtTrace Int Nat -> Bool .
+  ops mbtPopulateLifecycleAbnormalReset mbtPopulateLifecycleAbnormalInfo
+      mbtPopulateLifecycleAbnormalPopulate mbtPopulateLifecycleFinalProbe :
+    MbtCodes MbtTrace Int Nat -> Bool .
+  vars WATCH : Int .
+  vars BIT BEFORECODE RESETCODE RESETINFOCODE POPCODE FINALCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  var KIND : Type .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS RESETOBS RESETINFOOBS POPOBS FINALOBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtPopulateLifecycleValidBit(BIT) =
+    (BIT == 1) or (BIT == 2) or (BIT == 4) or (BIT == 8) or
+    (BIT == 16) or (BIT == 32) or (BIT == 64) .
+  ceq mbtPopulateLifecycleBefore(mbtCode(BEFORECODE, CODES),
+       mbtEvent(mbtInfoReturned(success, KIND, SIZE, MAXSIZE, USAGE,
+         DATASIZE, POSITION), EVENTS), WATCH, BIT) =
+    (WATCH >= 0) and
+    (mbtPopulateSlot(GetObjectInfo1, mbtPopulateInput(BEFORECODE)) == WATCH) and
+    (((USAGE quo BIT) rem 2) == 0) and
+    (mbtPopulatePriorMaterial(CODES, EVENTS, WATCH) =/= mbtMissing)
+    if BIT > 0 .
+  eq mbtPopulateLifecycleBefore(CODES, EVENTS, WATCH, BIT) = false [owise] .
+
+  eq mbtPopulateLifecycleAbnormalReset(mbtCode(RESETCODE, CODES),
+       mbtEvent(RESETOBS, EVENTS), WATCH, BIT) =
+    (mbtPopulateSlot(ResetTransientObject, mbtPopulateInput(RESETCODE)) == WATCH) and
+    mbtPopulateLifecycleBefore(CODES, EVENTS, WATCH, BIT) and
+    not mbtPopulateNormalVoid(RESETOBS) .
+  eq mbtPopulateLifecycleAbnormalReset(CODES, EVENTS, WATCH, BIT) = false [owise] .
+  eq mbtPopulateLifecycleAbnormalInfo(
+       mbtCode(RESETINFOCODE, mbtCode(RESETCODE, CODES)),
+       mbtEvent(RESETINFOOBS, mbtEvent(mbtReturned(noReturnCode), EVENTS)), WATCH, BIT) =
+    (mbtPopulateSlot(GetObjectInfo1, mbtPopulateInput(RESETINFOCODE)) == WATCH) and
+    (mbtPopulateSlot(ResetTransientObject, mbtPopulateInput(RESETCODE)) == WATCH) and
+    mbtPopulateLifecycleBefore(CODES, EVENTS, WATCH, BIT) and
+    not mbtPopulateNormalInfo(RESETINFOOBS) .
+  eq mbtPopulateLifecycleAbnormalInfo(CODES, EVENTS, WATCH, BIT) = false [owise] .
+  eq mbtPopulateLifecycleAbnormalPopulate(
+       mbtCode(POPCODE, mbtCode(RESETINFOCODE, mbtCode(RESETCODE, CODES))),
+       mbtEvent(POPOBS, mbtEvent(RESETINFOOBS,
+         mbtEvent(mbtReturned(noReturnCode), EVENTS))), WATCH, BIT) =
+    (mbtPopulateSlot(PopulateTransientObject, mbtPopulateInput(POPCODE)) == WATCH) and
+    (mbtPopulateSlot(GetObjectInfo1, mbtPopulateInput(RESETINFOCODE)) == WATCH) and
+    (mbtPopulateSlot(ResetTransientObject, mbtPopulateInput(RESETCODE)) == WATCH) and
+    mbtPopulateLifecycleBefore(CODES, EVENTS, WATCH, BIT) and
+    mbtPopulateNormalInfo(RESETINFOOBS) and
+    (mbtPopulateMaterial(mbtPopulateInput(POPCODE)) =/=
+      mbtPopulatePriorMaterial(CODES, EVENTS, WATCH)) and
+    not mbtPopulateNormal(POPOBS) .
+  eq mbtPopulateLifecycleAbnormalPopulate(CODES, EVENTS, WATCH, BIT) = false [owise] .
+  eq mbtPopulateLifecycleFinalProbe(
+       mbtCode(FINALCODE, mbtCode(POPCODE, mbtCode(RESETINFOCODE,
+         mbtCode(RESETCODE, CODES)))),
+       mbtEvent(FINALOBS, mbtEvent(mbtReturned(success), mbtEvent(RESETINFOOBS,
+         mbtEvent(mbtReturned(noReturnCode), EVENTS)))), WATCH, BIT) =
+    (mbtPopulateSlot(GetObjectInfo1, mbtPopulateInput(FINALCODE)) == WATCH) and
+    (mbtPopulateSlot(PopulateTransientObject, mbtPopulateInput(POPCODE)) == WATCH) and
+    (mbtPopulateSlot(GetObjectInfo1, mbtPopulateInput(RESETINFOCODE)) == WATCH) and
+    (mbtPopulateSlot(ResetTransientObject, mbtPopulateInput(RESETCODE)) == WATCH) and
+    mbtPopulateLifecycleBefore(CODES, EVENTS, WATCH, BIT) and
+    mbtPopulateNormalInfo(RESETINFOOBS) and
+    (mbtPopulateMaterial(mbtPopulateInput(POPCODE)) =/=
+      mbtPopulatePriorMaterial(CODES, EVENTS, WATCH)) .
+  eq mbtPopulateLifecycleFinalProbe(CODES, EVENTS, WATCH, BIT) = false [owise] .
+  eq mbtPopulateLifecycleProtocol(CODES, EVENTS, WATCH, BIT) =
+    mbtPopulateLifecycleAbnormalReset(CODES, EVENTS, WATCH, BIT) or
+    mbtPopulateLifecycleAbnormalInfo(CODES, EVENTS, WATCH, BIT) or
+    mbtPopulateLifecycleAbnormalPopulate(CODES, EVENTS, WATCH, BIT) or
+    mbtPopulateLifecycleFinalProbe(CODES, EVENTS, WATCH, BIT) .
+endom
+
+omod MBT-ATOM-POPULATE-TWICE is
+  pr MBT-TOY-TEST-POPULATE-COMMON .
+
+  --- GP 5.6.4 already-initialized destination partition: observe a second
+  --- Populate after a successful Populate, with no intervening Reset, free or
+  --- reallocation of that binding. Panic is asserted by the oracle, not used
+  --- as a target filter: an incorrect normal return is also exercised.
+  vars WATCH : Int .
+  var CODE : Nat .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+  --- Reverse only once at the checkpoint; constructor matching below aligns
+  --- the latest input code with the latest raw response.
+  op mbtPopulateTwiceProtocol : MbtCodes MbtTrace Int -> Bool .
+  eq mbtPopulateTwiceProtocol(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    (WATCH >= 0) and
+    (mbtPopulateSlot(PopulateTransientObject, mbtPopulateInput(CODE)) == WATCH) and
+    (mbtPopulatePriorMaterial(CODES, EVENTS, WATCH) =/= mbtMissing) .
+  eq mbtPopulateTwiceProtocol(CODES, EVENTS, WATCH) = false [owise] .
+endom
+
+omod MBT-TOY-TEST-CRYPTO-COMMON is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- Candidate codes are supplied by the Profile, without a fixed call order.
+  --- These helpers record successful public prerequisites, not API semantics.
+  op mbtCryptoInput : Nat -> MbtStep .
+  op mbtCryptoReverse : MbtCodes -> MbtCodes .
+  op mbtCryptoRef : MbtValue -> Int .
+  op mbtCryptoArgSlot : TeeApi String MbtStep -> Int .
+  op mbtCryptoOutSlot : String MbtOutputs -> Int .
+  op mbtCryptoAllocatedSlot : TeeApi String MbtStep -> Int .
+  op mbtCryptoObjectAllocated : MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoPopulated : MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoOperationAllocated : MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoKeySet : MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoBefore : TeeApi MbtStep MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoNormalTarget : TeeApi MbtObservation -> Bool .
+  op mbtCryptoEarly : TeeApi MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoAfterInfo : TeeApi MbtCodes MbtTrace Int -> Bool .
+  op mbtCryptoProtocol : TeeApi MbtCodes MbtTrace Int -> Bool .
+
+  vars CODE PROBECODE TARGETCODE : Nat .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars WATCH SLOT : Int .
+  vars NAME OTHERNAME : String .
+  var VALUE : MbtValue .
+  var STEP : MbtStep .
+  var API : TeeApi .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  vars OBS TARGETOBS : MbtObservation .
+
+  eq mbtCryptoReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtCryptoReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtCryptoReverse(CODES), CODE) .
+  eq mbtCryptoRef(mbtRef(SLOT)) = SLOT .
+  eq mbtCryptoRef(VALUE) = -2 [owise] .
+  eq mbtCryptoArgSlot(API, NAME, mbtInvoke(API, mbtArgs(ARGS), OUTPUT)) =
+    mbtCryptoRef(mbtArgValue(NAME, ARGS)) .
+  eq mbtCryptoArgSlot(API, NAME, STEP) = -2 [owise] .
+  eq mbtCryptoOutSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtCryptoOutSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtCryptoOutSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtCryptoOutSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+  eq mbtCryptoAllocatedSlot(API, NAME, mbtInvoke(API, mbtArgs(ARGS), mbtBind(OUTPUTS))) =
+    mbtCryptoOutSlot(NAME, OUTPUTS) .
+  eq mbtCryptoAllocatedSlot(API, NAME, STEP) = -2 [owise] .
+
+  --- Failed allocations preserve the previous binding. Free removes it.
+  eq mbtCryptoObjectAllocated(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    if (mbtCryptoAllocatedSlot(AllocateTransientObject, "object", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success)) then true
+    else if (mbtCryptoArgSlot(FreeTransientObject, "object", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(noReturnCode)) then false
+    else mbtCryptoObjectAllocated(CODES, EVENTS, WATCH) fi fi .
+  eq mbtCryptoObjectAllocated(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCryptoOperationAllocated(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    if (mbtCryptoAllocatedSlot(allocOperation, "operation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success)) then true
+    else if (mbtCryptoArgSlot(FreeOperation, "operation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(noReturnCode)) then false
+    else mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) fi fi .
+  eq mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) = false [owise] .
+
+  --- Initialization is established by an observed successful Populate on a
+  --- live logical allocation. Reset/free/reallocation invalidate this premise.
+  eq mbtCryptoPopulated(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    if (mbtCryptoAllocatedSlot(AllocateTransientObject, "object", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success)) then false
+    else if ((mbtCryptoArgSlot(ResetTransientObject, "object", mbtCryptoInput(CODE)) == WATCH)
+          or (mbtCryptoArgSlot(FreeTransientObject, "object", mbtCryptoInput(CODE)) == WATCH))
+         and (OBS == mbtReturned(noReturnCode)) then false
+    else if (mbtCryptoArgSlot(PopulateTransientObject, "object", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success))
+      then mbtCryptoObjectAllocated(CODES, EVENTS, WATCH)
+      else mbtCryptoPopulated(CODES, EVENTS, WATCH) fi fi fi .
+  eq mbtCryptoPopulated(CODES, EVENTS, WATCH) = false [owise] .
+
+  --- Key setting/copying establishes material at the time of that success;
+  --- later Reset/free of the source object does not erase an operation premise.
+  eq mbtCryptoKeySet(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    if (mbtCryptoAllocatedSlot(allocOperation, "operation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success)) then false
+    else if (mbtCryptoArgSlot(FreeOperation, "operation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(noReturnCode)) then false
+    else if (mbtCryptoArgSlot(SetOperationKey, "operation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success))
+      then mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) and
+        mbtCryptoPopulated(CODES, EVENTS,
+          mbtCryptoArgSlot(SetOperationKey, "key", mbtCryptoInput(CODE)))
+    else if (mbtCryptoArgSlot(SetOperationKey2, "operation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(success))
+      then mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) and
+        mbtCryptoPopulated(CODES, EVENTS,
+          mbtCryptoArgSlot(SetOperationKey2, "key1", mbtCryptoInput(CODE))) and
+        mbtCryptoPopulated(CODES, EVENTS,
+          mbtCryptoArgSlot(SetOperationKey2, "key2", mbtCryptoInput(CODE)))
+    else if (mbtCryptoArgSlot(CopyOperation, "dstOperation", mbtCryptoInput(CODE)) == WATCH)
+         and (OBS == mbtReturned(noReturnCode))
+      then mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) and
+        mbtCryptoKeySet(CODES, EVENTS,
+          mbtCryptoArgSlot(CopyOperation, "srcOperation", mbtCryptoInput(CODE)))
+      else mbtCryptoKeySet(CODES, EVENTS, WATCH) fi fi fi fi fi .
+  eq mbtCryptoKeySet(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCryptoBefore(SetOperationKey, STEP, CODES, EVENTS, WATCH) =
+    (WATCH >= 0) and not mbtHasPanic(EVENTS) and
+    (mbtCryptoArgSlot(SetOperationKey, "operation", STEP) == WATCH) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) and
+    mbtCryptoPopulated(CODES, EVENTS, mbtCryptoArgSlot(SetOperationKey, "key", STEP)) .
+  eq mbtCryptoBefore(SetOperationKey2, STEP, CODES, EVENTS, WATCH) =
+    (WATCH >= 0) and not mbtHasPanic(EVENTS) and
+    (mbtCryptoArgSlot(SetOperationKey2, "operation", STEP) == WATCH) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) and
+    mbtCryptoPopulated(CODES, EVENTS, mbtCryptoArgSlot(SetOperationKey2, "key1", STEP)) and
+    mbtCryptoPopulated(CODES, EVENTS, mbtCryptoArgSlot(SetOperationKey2, "key2", STEP)) .
+  eq mbtCryptoBefore(CopyOperation, STEP, CODES, EVENTS, WATCH) =
+    (WATCH >= 0) and not mbtHasPanic(EVENTS) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation", STEP) == WATCH) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) and
+    mbtCryptoKeySet(CODES, EVENTS, mbtCryptoArgSlot(CopyOperation, "srcOperation", STEP)) .
+  eq mbtCryptoBefore(API, STEP, CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCryptoNormalTarget(CopyOperation, OBS) = (OBS == mbtReturned(noReturnCode)) .
+  eq mbtCryptoNormalTarget(API, OBS) = (OBS == mbtReturned(success)) [owise] .
+
+  --- Observe an early nonnormal target response, or a raw post-Info response
+  --- after a normal target return. Neither branch asserts the expected answer.
+  eq mbtCryptoEarly(API, mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    mbtCryptoBefore(API, mbtCryptoInput(CODE), CODES, EVENTS, WATCH) and
+    not mbtCryptoNormalTarget(API, OBS) .
+  eq mbtCryptoEarly(API, CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCryptoAfterInfo(API,
+       mbtCode(PROBECODE, mbtCode(TARGETCODE, CODES)),
+       mbtEvent(OBS, mbtEvent(TARGETOBS, EVENTS)), WATCH) =
+    ((mbtCryptoArgSlot(GetOperationInfo, "operation", mbtCryptoInput(PROBECODE)) == WATCH) or
+     (mbtCryptoArgSlot(GetOperationInfoMultiple, "operation", mbtCryptoInput(PROBECODE)) == WATCH)) and
+    mbtCryptoNormalTarget(API, TARGETOBS) and
+    mbtCryptoBefore(API, mbtCryptoInput(TARGETCODE), CODES, EVENTS, WATCH) .
+  eq mbtCryptoAfterInfo(API, CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCryptoProtocol(API, CODES, EVENTS, WATCH) =
+    mbtCryptoEarly(API, CODES, EVENTS, WATCH) or
+    mbtCryptoAfterInfo(API, CODES, EVENTS, WATCH) .
+endom
+
+omod MBT-REQ-ATOMS is
+  pr MBT-ATOM-USAGE-TRANSITION .
+  pr MBT-ATOM-USAGE-RESET .
+  pr MBT-ATOM-NULL-RESPONSE .
+  pr MBT-ATOM-NULL-NOOP .
+  pr MBT-ATOM-OBJECT-INDEPENDENCE .
+
+  sorts MbtReqPre MbtReqCall MbtReqObs .
+  --- JSON: {"usage_bit":["x","b"],"is":"cleared|set"}.
+  --- Meaning: Earlier successful object information records selected usage bit.
+  op mbtUsagePre : Nat Nat -> MbtReqPre [ctor] .
+  --- JSON: {"object_state":"restricted_transient"}.
+  --- Meaning: Earlier object information records cleared usage bit before Reset.
+  op mbtResetPre : Nat -> MbtReqPre [ctor] .
+  --- JSON: [].
+  --- Meaning: The NULL response goal has no preceding state probe.
+  op mbtNullPre : -> MbtReqPre [ctor] .
+  --- JSON: {"usage_bit":["watch","b"],"is":"cleared"}.
+  --- Meaning: Earlier watched object information records cleared usage bit.
+  op mbtNoopPre : Int Nat -> MbtReqPre [ctor] .
+  --- JSON: {"distinct_objects":["actor","watch"]}.
+  --- Meaning: Earlier watched object information records cleared usage bit.
+  op mbtIsolationPre : Int Nat -> MbtReqPre [ctor] .
+  --- JSON: {"api":"TEE_RestrictObjectUsage1","objectUsage":{"bit":"b"}}.
+  --- Meaning: Restrict mask selects the bit and target uses the same object binding.
+  op mbtRestrictCall : Nat Nat -> MbtReqCall [ctor] .
+  --- JSON: {"api":"TEE_ResetTransientObject","object":"x"}.
+  --- Meaning: Reset uses the object observed by the preceding probe.
+  op mbtResetCall : -> MbtReqCall [ctor] .
+  --- JSON: {"object":null}.
+  --- Meaning: Selected API call supplies explicit NULL object handle.
+  op mbtNullCall : TeeApi -> MbtReqCall [ctor] .
+  --- JSON: {"object":null}.
+  --- Meaning: Free or Reset supplies explicit NULL object handle.
+  op mbtNoopCall : TeeApi -> MbtReqCall [ctor] .
+  --- JSON: {"api":"actor_api","object":"actor"}.
+  --- Meaning: Target call operates on actor distinct from watched object.
+  op mbtIsolationCall : TeeApi Int -> MbtReqCall [ctor] .
+  --- JSON: {"probe":{"api":"TEE_GetObjectInfo1","object":"x"}}.
+  --- Meaning: Following raw Info response is recorded for the same object.
+  op mbtInfoProbe : -> MbtReqObs [ctor] .
+  --- JSON: {"probe":{"api":"TEE_GetObjectInfo1","object":"watch"}}.
+  --- Meaning: Following raw Info response is recorded for watched object.
+  op mbtWatchInfoProbe : Int -> MbtReqObs [ctor] .
+  --- JSON: [].
+  --- Meaning: Raw target response itself completes the observation.
+  op mbtNoProbe : -> MbtReqObs [ctor] .
+
+  vars BIT OLD REQUESTED BEFORECODE CALLCODE AFTERCODE CODE : Nat .
+  vars WATCH ACTOR SLOT : Int .
+  var API : TeeApi .
+  vars PRE : MbtReqPre .
+  vars CALL : MbtReqCall .
+  vars PROBE : MbtReqObs .
+  vars BEFORESTEP CALLSTEP AFTERSTEP : MbtStep .
+  vars BEFOREOBS CALLOBS AFTEROBS : MbtObservation .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtReqInput : MbtReqCall Nat -> MbtStep .
+  eq mbtReqInput(mbtRestrictCall(BIT, REQUESTED), CODE) = mbtRequirementInput(CODE) .
+  eq mbtReqInput(mbtResetCall, CODE) = mbtResetInput(CODE) .
+  eq mbtReqInput(mbtNullCall(API), CODE) = mbtNullInput(CODE) .
+  eq mbtReqInput(mbtNoopCall(API), CODE) = mbtNoopInput(CODE) .
+  eq mbtReqInput(mbtIsolationCall(API, ACTOR), CODE) = mbtIsolationInput(CODE) .
+
+  op mbtReqValid : MbtReqPre MbtReqCall MbtReqObs -> Bool .
+  eq mbtReqValid(mbtUsagePre(BIT, OLD), mbtRestrictCall(BIT, REQUESTED),
+       mbtInfoProbe) = mbtRequirementPartition(BIT, OLD, REQUESTED) .
+  eq mbtReqValid(mbtResetPre(BIT), mbtResetCall, mbtInfoProbe) =
+    mbtResetValidBit(BIT) .
+  eq mbtReqValid(mbtNullPre, mbtNullCall(API), mbtNoProbe) = true .
+  eq mbtReqValid(mbtNoopPre(WATCH, BIT), mbtNoopCall(API),
+       mbtWatchInfoProbe(WATCH)) = (WATCH >= 0) and mbtNoopValidBit(BIT) .
+  eq mbtReqValid(mbtIsolationPre(WATCH, BIT), mbtIsolationCall(API, ACTOR),
+       mbtWatchInfoProbe(WATCH)) =
+    (WATCH >= 0) and (ACTOR =/= WATCH) and mbtIsolationValidBit(BIT) .
+  eq mbtReqValid(PRE, CALL, PROBE) = false [owise] .
+
+  op mbtReqBefore : MbtReqPre MbtReqCall MbtStep MbtObservation -> Bool .
+  eq mbtReqBefore(mbtUsagePre(BIT, OLD), mbtRestrictCall(BIT, REQUESTED),
+       BEFORESTEP, BEFOREOBS) = mbtRequirementBefore(BEFOREOBS, BIT, OLD) .
+  eq mbtReqBefore(mbtResetPre(BIT), mbtResetCall, BEFORESTEP, BEFOREOBS) =
+    mbtResetBefore(BEFOREOBS, BIT) .
+  eq mbtReqBefore(mbtNoopPre(WATCH, BIT), mbtNoopCall(API), BEFORESTEP, BEFOREOBS) =
+    (mbtNoopInfoSlot(BEFORESTEP) == WATCH) and mbtNoopBefore(BEFOREOBS, BIT) .
+  eq mbtReqBefore(mbtIsolationPre(WATCH, BIT), mbtIsolationCall(API, ACTOR),
+       BEFORESTEP, BEFOREOBS) =
+    (mbtIsolationInfoSlot(BEFORESTEP) == WATCH) and
+    mbtIsolationBefore(BEFOREOBS, BIT) .
+  eq mbtReqBefore(PRE, CALL, BEFORESTEP, BEFOREOBS) = false [owise] .
+
+  op mbtReqCallMatches : MbtReqPre MbtReqCall MbtStep MbtStep -> Bool .
+  eq mbtReqCallMatches(mbtUsagePre(BIT, OLD), mbtRestrictCall(BIT, REQUESTED),
+       BEFORESTEP, CALLSTEP) =
+    mbtRequirementSameInput(BEFORESTEP, CALLSTEP, BIT, REQUESTED) .
+  eq mbtReqCallMatches(mbtResetPre(BIT), mbtResetCall, BEFORESTEP, CALLSTEP) =
+    mbtResetSameInput(BEFORESTEP, CALLSTEP) .
+  eq mbtReqCallMatches(mbtNoopPre(WATCH, BIT), mbtNoopCall(API),
+       BEFORESTEP, CALLSTEP) = mbtNoopCallMatches(CALLSTEP, API) .
+  eq mbtReqCallMatches(mbtIsolationPre(WATCH, BIT), mbtIsolationCall(API, ACTOR),
+       BEFORESTEP, CALLSTEP) =
+    mbtIsolationCallMatches(CALLSTEP, API, ACTOR) .
+  eq mbtReqCallMatches(PRE, CALL, BEFORESTEP, CALLSTEP) = false [owise] .
+
+  op mbtReqNormal : MbtReqCall MbtObservation -> Bool .
+  eq mbtReqNormal(mbtRestrictCall(BIT, REQUESTED), CALLOBS) =
+    (CALLOBS == mbtReturned(success)) .
+  eq mbtReqNormal(mbtResetCall, CALLOBS) =
+    (CALLOBS == mbtReturned(noReturnCode)) .
+  eq mbtReqNormal(mbtNoopCall(API), CALLOBS) = mbtNoopNormal(CALLOBS) .
+  eq mbtReqNormal(mbtIsolationCall(API, ACTOR), CALLOBS) =
+    mbtIsolationNormal(API, CALLOBS) .
+  eq mbtReqNormal(CALL, CALLOBS) = false [owise] .
+
+  op mbtReqAbnormal : MbtReqCall MbtObservation -> Bool .
+  eq mbtReqAbnormal(mbtRestrictCall(BIT, REQUESTED), CALLOBS) =
+    mbtRequirementAbnormal(CALLOBS) .
+  eq mbtReqAbnormal(mbtResetCall, CALLOBS) = mbtResetAbnormal(CALLOBS) .
+  eq mbtReqAbnormal(mbtNoopCall(API), CALLOBS) = not mbtNoopNormal(CALLOBS) .
+  eq mbtReqAbnormal(mbtIsolationCall(API, ACTOR), CALLOBS) =
+    not mbtIsolationNormal(API, CALLOBS) .
+  eq mbtReqAbnormal(CALL, CALLOBS) = false [owise] .
+
+  op mbtReqAfter : MbtReqPre MbtReqCall MbtReqObs MbtStep MbtStep -> Bool .
+  eq mbtReqAfter(mbtUsagePre(BIT, OLD), mbtRestrictCall(BIT, REQUESTED),
+       mbtInfoProbe, BEFORESTEP, AFTERSTEP) =
+    mbtRequirementSameProbe(BEFORESTEP, AFTERSTEP) .
+  eq mbtReqAfter(mbtResetPre(BIT), mbtResetCall, mbtInfoProbe,
+       BEFORESTEP, AFTERSTEP) = mbtResetSameProbe(BEFORESTEP, AFTERSTEP) .
+  eq mbtReqAfter(mbtNoopPre(WATCH, BIT), mbtNoopCall(API),
+       mbtWatchInfoProbe(WATCH), BEFORESTEP, AFTERSTEP) =
+    (mbtNoopInfoSlot(AFTERSTEP) == WATCH) .
+  eq mbtReqAfter(mbtIsolationPre(WATCH, BIT), mbtIsolationCall(API, ACTOR),
+       mbtWatchInfoProbe(WATCH), BEFORESTEP, AFTERSTEP) =
+    (mbtIsolationInfoSlot(AFTERSTEP) == WATCH) .
+  eq mbtReqAfter(PRE, CALL, PROBE, BEFORESTEP, AFTERSTEP) = false [owise] .
+endom

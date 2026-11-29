@@ -1,0 +1,188 @@
+--- Generated from GP requirement cards and reviewed scoped objective bindings.
+--- Each equation is one executable (card or derived goal, reviewed binding partition).
+--- The target selects raw observations; GP postconditions remain oracle assertions.
+omod MBT-GP-OBJECTIVES is
+  pr MBT-REQ-OBJECTIVE .
+  pr MBT-TOY-TEST-POPULATE-LIFECYCLE .
+  pr MBT-TOY-TEST-POPULATE-TWICE .
+  op gpTarget : String String Nat Int Int -> Prop .
+  op gpObjective : String String Nat Int Int -> Formula .
+  vars GOAL ID : String .
+  var BIT : Nat .
+  vars WATCH ACTOR : Int .
+  eq gpObjective(GOAL, ID, BIT, WATCH, ACTOR) =
+    <> gpTarget(GOAL, ID, BIT, WATCH, ACTOR) .
+
+
+  --- Source: GP 1.3.1 section 5.5.2, p. 134, Description; card GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0.
+  --- Binding fixture: uninitialized AES-128 transient object.
+  --- Observed projection: GP-defined seven usage bits and six public object-info fields.
+  --- Outside binding: initialized transient object; initialized persistent object; attributes and key material; stream contents and position; reserved usage bits; fault and recovery.
+  --- GP card variant b: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 1, WATCH, ACTOR) = req(mbtUsagePre(1, 0), mbtRestrictCall(1, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 2, WATCH, ACTOR) = req(mbtUsagePre(2, 0), mbtRestrictCall(2, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 4, WATCH, ACTOR) = req(mbtUsagePre(4, 0), mbtRestrictCall(4, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 8, WATCH, ACTOR) = req(mbtUsagePre(8, 0), mbtRestrictCall(8, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 16, WATCH, ACTOR) = req(mbtUsagePre(16, 0), mbtRestrictCall(16, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 32, WATCH, ACTOR) = req(mbtUsagePre(32, 0), mbtRestrictCall(32, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0", 64, WATCH, ACTOR) = req(mbtUsagePre(64, 0), mbtRestrictCall(64, 0), mbtInfoProbe) .
+
+  --- Source: GP 1.3.1 section 5.5.2, p. 134, Description; card GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1.
+  --- Binding fixture: uninitialized AES-128 transient object.
+  --- Observed projection: GP-defined seven usage bits and six public object-info fields.
+  --- Outside binding: initialized transient object; initialized persistent object; attributes and key material; stream contents and position; reserved usage bits; fault and recovery.
+  --- GP card variant b: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 1, WATCH, ACTOR) = req(mbtUsagePre(1, 0), mbtRestrictCall(1, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 2, WATCH, ACTOR) = req(mbtUsagePre(2, 0), mbtRestrictCall(2, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 4, WATCH, ACTOR) = req(mbtUsagePre(4, 0), mbtRestrictCall(4, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 8, WATCH, ACTOR) = req(mbtUsagePre(8, 0), mbtRestrictCall(8, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 16, WATCH, ACTOR) = req(mbtUsagePre(16, 0), mbtRestrictCall(16, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 32, WATCH, ACTOR) = req(mbtUsagePre(32, 0), mbtRestrictCall(32, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1", 64, WATCH, ACTOR) = req(mbtUsagePre(64, 0), mbtRestrictCall(64, 1), mbtInfoProbe) .
+
+  --- Source: GP 1.3.1 section 5.5.2, p. 134, Description; card GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0.
+  --- Binding fixture: uninitialized AES-128 transient object.
+  --- Observed projection: GP-defined seven usage bits and six public object-info fields.
+  --- Outside binding: initialized transient object; initialized persistent object; attributes and key material; stream contents and position; reserved usage bits; fault and recovery.
+  --- GP card variant b: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 1, WATCH, ACTOR) = req(mbtUsagePre(1, 1), mbtRestrictCall(1, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 2, WATCH, ACTOR) = req(mbtUsagePre(2, 1), mbtRestrictCall(2, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 4, WATCH, ACTOR) = req(mbtUsagePre(4, 1), mbtRestrictCall(4, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 8, WATCH, ACTOR) = req(mbtUsagePre(8, 1), mbtRestrictCall(8, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 16, WATCH, ACTOR) = req(mbtUsagePre(16, 1), mbtRestrictCall(16, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 32, WATCH, ACTOR) = req(mbtUsagePre(32, 1), mbtRestrictCall(32, 0), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0", 64, WATCH, ACTOR) = req(mbtUsagePre(64, 1), mbtRestrictCall(64, 0), mbtInfoProbe) .
+
+  --- Source: GP 1.3.1 section 5.5.2, p. 134, Description; card GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1.
+  --- Binding fixture: uninitialized AES-128 transient object.
+  --- Observed projection: GP-defined seven usage bits and six public object-info fields.
+  --- Outside binding: initialized transient object; initialized persistent object; attributes and key material; stream contents and position; reserved usage bits; fault and recovery.
+  --- GP card variant b: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 1, WATCH, ACTOR) = req(mbtUsagePre(1, 1), mbtRestrictCall(1, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 2, WATCH, ACTOR) = req(mbtUsagePre(2, 1), mbtRestrictCall(2, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 4, WATCH, ACTOR) = req(mbtUsagePre(4, 1), mbtRestrictCall(4, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 8, WATCH, ACTOR) = req(mbtUsagePre(8, 1), mbtRestrictCall(8, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 16, WATCH, ACTOR) = req(mbtUsagePre(16, 1), mbtRestrictCall(16, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 32, WATCH, ACTOR) = req(mbtUsagePre(32, 1), mbtRestrictCall(32, 1), mbtInfoProbe) .
+  eq gpTarget("usage-transition", "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1", 64, WATCH, ACTOR) = req(mbtUsagePre(64, 1), mbtRestrictCall(64, 1), mbtInfoProbe) .
+
+  --- Source: GP 1.3.1 section 5.6.3, p. 143, part not yet verified; card GP131-TEE_ResetTransientObject-reset_material_and_rights.
+  --- Binding fixture: uninitialized restricted AES-128 transient object.
+  --- Observed projection: GP-defined seven usage bits and six public object-info fields.
+  --- Outside binding: initialized transient object; key material destruction; attributes; full 32-bit usage; fault and recovery.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 1, WATCH, ACTOR) = req(mbtResetPre(1), mbtResetCall, mbtInfoProbe) .
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 2, WATCH, ACTOR) = req(mbtResetPre(2), mbtResetCall, mbtInfoProbe) .
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 4, WATCH, ACTOR) = req(mbtResetPre(4), mbtResetCall, mbtInfoProbe) .
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 8, WATCH, ACTOR) = req(mbtResetPre(8), mbtResetCall, mbtInfoProbe) .
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 16, WATCH, ACTOR) = req(mbtResetPre(16), mbtResetCall, mbtInfoProbe) .
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 32, WATCH, ACTOR) = req(mbtResetPre(32), mbtResetCall, mbtInfoProbe) .
+  eq gpTarget("usage-reset", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 64, WATCH, ACTOR) = req(mbtResetPre(64), mbtResetCall, mbtInfoProbe) .
+
+  --- Source: GP 1.3.1 section 5.5.1, pp. 132, 133, Panic Reasons; card GP131-TEE_GetObjectInfo1-invalid_handle.
+  --- Binding fixture: TEE_HANDLE_NULL.
+  --- Observed projection: TA terminal event.
+  --- Outside binding: stale closed handle; foreign handle.
+  eq gpTarget("null-response", "GP131-TEE_GetObjectInfo1-invalid_handle", 0, WATCH, ACTOR) = req(mbtNullPre, mbtNullCall(GetObjectInfo1), mbtNoProbe) .
+
+  --- Source: GP 1.3.1 section 5.5.2, p. 134, Panic Reasons; card GP131-TEE_RestrictObjectUsage1-invalid_handle.
+  --- Binding fixture: TEE_HANDLE_NULL.
+  --- Observed projection: TA terminal event.
+  --- Outside binding: stale closed handle; foreign handle.
+  eq gpTarget("null-response", "GP131-TEE_RestrictObjectUsage1-invalid_handle", 0, WATCH, ACTOR) = req(mbtNullPre, mbtNullCall(RestrictObjectUsage1), mbtNoProbe) .
+
+  --- Source: GP 1.3.1 section 5.6.2, p. 143, Description; card GP131-TEE_FreeTransientObject-null_noop.
+  --- Binding fixture: NULL call with separate watched live AES-128 transient object.
+  --- Observed projection: normal void return and six public object-info fields.
+  --- Outside binding: unobserved internal and global state; resource accounting; key material and attributes; reserved usage bits.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 1, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 1), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 2, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 2), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 4, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 4), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 8, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 8), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 16, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 16), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 32, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 32), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_FreeTransientObject-null_noop", 64, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 64), mbtNoopCall(FreeTransientObject), mbtWatchInfoProbe(WATCH)) .
+
+  --- Source: GP 1.3.1 section 5.6.3, p. 143, Description; card GP131-TEE_ResetTransientObject-null_noop.
+  --- Binding fixture: NULL call with separate watched live AES-128 transient object.
+  --- Observed projection: normal void return and six public object-info fields.
+  --- Outside binding: unobserved internal and global state; resource accounting; key material and attributes; reserved usage bits.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 1, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 1), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 2, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 2), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 4, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 4), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 8, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 8), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 16, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 16), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 32, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 32), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 64, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 64), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
+
+  --- Derived objective DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata; no direct GP requirement card.
+  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, part not yet verified.
+  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, part not yet verified.
+  --- Anchor: GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0; GP 1.3.1 section 5.5.2, p. 134, Description.
+  --- Binding fixture: two independently allocated live AES-128 transient objects.
+  --- Observed projection: normal actor return and six public fields of watched object.
+  --- Outside binding: actor post-state correctness; private handle identity; key material and attributes; all internal effects.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 1, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 1), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 2, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 2), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 4, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 4), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 8, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 8), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 16, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 16), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 32, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 32), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 64, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 64), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
+
+  --- Derived objective DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata; no direct GP requirement card.
+  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, part not yet verified.
+  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, part not yet verified.
+  --- Anchor: GP131-TEE_ResetTransientObject-reset_material_and_rights; GP 1.3.1 section 5.6.3, p. 143, part not yet verified.
+  --- Binding fixture: two independently allocated live AES-128 transient objects.
+  --- Observed projection: normal actor return and six public fields of watched object.
+  --- Outside binding: actor post-state correctness; private handle identity; key material and attributes; all internal effects.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 1, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 1), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 2, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 2), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 4, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 4), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 8, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 8), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 16, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 16), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 32, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 32), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 64, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 64), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+
+  --- Derived objective DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata; no direct GP requirement card.
+  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, part not yet verified.
+  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, part not yet verified.
+  --- Anchor: GP131-TEE_FreeTransientObject-deallocate_transient; GP 1.3.1 section 5.6.2, p. 143, Description.
+  --- Binding fixture: two independently allocated live AES-128 transient objects.
+  --- Observed projection: normal actor return and six public fields of watched object.
+  --- Outside binding: actor post-state correctness; private handle identity; key material and attributes; all internal effects.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 1, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 1), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 2, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 2), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 4, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 4), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 8, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 8), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 16, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 16), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 32, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 32), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+  eq gpTarget("object-independence", "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata", 64, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 64), mbtIsolationCall(FreeTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
+
+  --- Source: GP 1.3.1 section 5.6.3, p. 143, part not yet verified; card GP131-TEE_ResetTransientObject-reset_material_and_rights.
+  --- Anchor: GP131-TEE_PopulateTransientObject-populate_copies_material; GP 1.3.1 section 5.6.4, pp. 144, 145, 146, 147, 148, Description.
+  --- Binding fixture: initialized AES transient object, Reset, different-key repopulation.
+  --- Observed projection: return forms, object-info metadata, explicit key length.
+  --- Outside binding: key-byte equality and zeroization; full attribute-copy independence; persistent objects; handle flags; full 32-bit usage.
+  --- binding observation probe: 1, 2, 4, 8, 16, 32, 64.
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 1, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 1) .
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 2, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 2) .
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 4, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 4) .
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 8, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 8) .
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 16, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 16) .
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 32, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 32) .
+  eq gpTarget("populate-lifecycle", "GP131-TEE_ResetTransientObject-reset_material_and_rights", 64, WATCH, ACTOR) = mbtPopulateLifecycleTarget(WATCH, 64) .
+
+  --- Source: GP 1.3.1 section 5.6.4, pp. 144, 145, 146, 147, 148, Panic Reasons; card GP131-TEE_PopulateTransientObject-not_uninitialized_transient.
+  --- Anchor: GP131-TEE_PopulateTransientObject-populate_copies_material; GP 1.3.1 section 5.6.4, pp. 144, 145, 146, 147, 148, Description.
+  --- Binding fixture: already initialized AES transient object with duplicate Populate.
+  --- Observed projection: TA terminal event.
+  --- Outside binding: invalid object; persistent object; other attribute failures.
+  eq gpTarget("populate-twice", "GP131-TEE_PopulateTransientObject-not_uninitialized_transient", 0, WATCH, ACTOR) = mbtPopulateTwiceTarget(WATCH) .
+endom

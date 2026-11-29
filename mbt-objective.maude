@@ -1,0 +1,343 @@
+--- Objective propositions and formulae, with unchanged target equations.
+--- Checkpoint and observation helpers are loaded before this file.
+
+--- One checkpoint-aligned objective combinator for a before observation,
+--- target call, and optional following probe. API-specific facts live in atoms.
+omod MBT-REQ-OBJECTIVE is
+  pr MBT-REQ-ATOMS .
+  op req : MbtReqPre MbtReqCall MbtReqObs -> Prop [ctor] .
+  vars BIT OLD REQUESTED BEFORECODE CALLCODE AFTERCODE CODE : Nat .
+  vars WATCH ACTOR SLOT : Int .
+  var API : TeeApi .
+  vars PRE : MbtReqPre .
+  vars CALL : MbtReqCall .
+  vars PROBE : MbtReqObs .
+  vars BEFORESTEP CALLSTEP AFTERSTEP : MbtStep .
+  vars BEFOREOBS CALLOBS AFTEROBS : MbtObservation .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtReqReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtReqReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtReqReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtReqReverseCodes(CODES), CODE) .
+
+  op mbtReqEarly : MbtCodes MbtTrace MbtReqPre MbtReqCall MbtReqObs -> Bool .
+  eq mbtReqEarly(mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), PRE, CALL, PROBE) =
+    mbtReqBefore(PRE, CALL, mbtReqInput(CALL, BEFORECODE), BEFOREOBS) and
+    mbtReqCallMatches(PRE, CALL, mbtReqInput(CALL, BEFORECODE),
+      mbtReqInput(CALL, CALLCODE)) and mbtReqAbnormal(CALL, CALLOBS) .
+  eq mbtReqEarly(CODES, EVENTS, PRE, CALL, PROBE) = false [owise] .
+
+  op mbtReqPost : MbtCodes MbtTrace MbtReqPre MbtReqCall MbtReqObs -> Bool .
+  eq mbtReqPost(mbtCode(AFTERCODE, mbtCode(CALLCODE,
+         mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(CALLOBS,
+         mbtEvent(BEFOREOBS, EVENTS))), PRE, CALL, PROBE) =
+    mbtReqBefore(PRE, CALL, mbtReqInput(CALL, BEFORECODE), BEFOREOBS) and
+    mbtReqCallMatches(PRE, CALL, mbtReqInput(CALL, BEFORECODE),
+      mbtReqInput(CALL, CALLCODE)) and mbtReqNormal(CALL, CALLOBS) and
+    mbtReqAfter(PRE, CALL, PROBE, mbtReqInput(CALL, BEFORECODE),
+      mbtReqInput(CALL, AFTERCODE)) .
+  eq mbtReqPost(CODES, EVENTS, PRE, CALL, PROBE) = false [owise] .
+
+  op mbtReqMatched : MbtCodes MbtTrace MbtReqPre MbtReqCall MbtReqObs -> Bool .
+  eq mbtReqMatched(CODES, EVENTS, mbtNullPre, mbtNullCall(API), mbtNoProbe) =
+    mbtNullCallObserved(CODES, EVENTS, API) .
+  eq mbtReqMatched(CODES, EVENTS, PRE, CALL, PROBE) =
+    mbtReqEarly(CODES, EVENTS, PRE, CALL, PROBE) or
+    mbtReqPost(CODES, EVENTS, PRE, CALL, PROBE) [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= req(PRE, CALL, PROBE) =
+    not BLOCKED and mbtReqValid(PRE, CALL, PROBE) and
+    mbtReqMatched(mbtReqReverseCodes(CODES), EVENTS, PRE, CALL, PROBE) .
+  eq CFG |= req(PRE, CALL, PROBE) = false [owise] .
+endom
+
+omod MBT-TOY-TEST-ALL is
+  pr MBT-TOY-TEST-COMMON .
+  op mbtAnyTarget : -> Prop [ctor] .
+  op reachAny : -> Formula .
+  var CFG : Configuration .
+
+  --- 테스트 대상: JSON의 후보와 최대 호출 수 안에서 가능한 모든 비어 있지 않은
+  --- API 관측 이력. 호출 순서, 길이, 정상/오류/panic 여부를 추가로 강제하지 않는다.
+  --- 각 질의는 첫 미생성 경계를 추출한다. 앞의 경로를 차단해도 더 긴 확장은
+  --- 탐색할 수 있으므로 반복 질의로 길이가 다른 경로들을 얻는다.
+  eq CFG |= mbtAnyTarget = (CFG |= mbtObserved) and not (CFG |= mbtBlocked) .
+  eq reachAny = <> mbtAnyTarget .
+endom
+
+omod MBT-TOY-TEST-USAGE-ZERO is
+  pr MBT-TOY-TEST-COMMON .
+  ops mbtUsageZero mbtUsageZeroTarget : -> Prop [ctor] .
+  op mbtLatestInfoUsageZero : MbtTrace -> Bool .
+  op reachUsageZero : -> Formula .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+  var KIND : Type .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+
+  --- 이 목표 전용: 가장 최근 호출이 성공 INFO이고 usage=0이어야 한다.
+  --- 과거 INFO=0 이후 Reset한 상태를 새 목표 달성으로 취급하지 않는다.
+  eq mbtLatestInfoUsageZero(mbtEvent(mbtInfoReturned(success, KIND, SIZE,
+       MAXSIZE, USAGE, DATASIZE, POSITION), EVENTS)) = (USAGE == 0) .
+  eq mbtLatestInfoUsageZero(EVENTS) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtUsageZero =
+    mbtLatestInfoUsageZero(EVENTS) .
+  eq CFG |= mbtUsageZero = false [owise] .
+
+  --- 테스트 대상: 성공 INFO 반환으로 usage=0을 관측하는 미생성 경로.
+  --- Alloc/Info 위치나 Restrict 순서를 미리 정하지 않는다. 예를 들어 후보에
+  --- Restrict(0)이 있으면 Alloc→Restrict(0)→Info도 모델체커가 찾을 수 있다.
+  --- 목표를 처음 만족하는 INFO 관측에서 경로를 끝내고 고정 Free를 덧붙이지 않는다.
+  eq CFG |= mbtUsageZeroTarget = (CFG |= mbtObserved) and (CFG |= mbtUsageZero)
+    and not (CFG |= mbtPanicObserved) and not (CFG |= mbtBlocked) .
+  eq reachUsageZero = <> mbtUsageZeroTarget .
+endom
+
+omod MBT-TOY-TEST-PANIC is
+  pr MBT-TOY-TEST-COMMON .
+  op mbtPanicTarget : -> Prop [ctor] .
+  op reachPanic : -> Formula .
+  var CFG : Configuration .
+
+  --- 테스트 대상: GP-model panic이 관측된 미생성 API 경로. NULL 후보가 있으면
+  --- Info(NULL)/Restrict(NULL) 같은 경로를 찾는다. 명시적인 NULL뿐 아니라
+  --- 아직 바인딩되지 않은 slot 0도 live-or-null 정책상 NULL을 전달할 수 있다.
+  --- 정상 no-op나 일반 오류 반환은 선택하지 않으며 실제 TA 종료와 비교한다.
+  eq CFG |= mbtPanicTarget = (CFG |= mbtObserved) and (CFG |= mbtPanicObserved)
+    and not (CFG |= mbtBlocked) .
+  eq reachPanic = <> mbtPanicTarget .
+endom
+
+omod MBT-TOY-TEST-USAGE-TRANSITION is
+  pr MBT-REQ-OBJECTIVE .
+  op mbtUsageTransitionTarget : Nat Nat Nat -> Prop [ctor] .
+  op reachUsageTransition : Nat Nat Nat -> Formula .
+  vars BIT OLD REQUESTED BEFORECODE RESTRICTCODE AFTERCODE CODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  var SLOT : Int .
+  var KIND : Type .
+  var RET : ReturnCode? .
+  vars CODES : MbtCodes .
+  vars EVENTS : MbtTrace .
+  vars BEFOREOBS AFTEROBS CALLOBS : MbtObservation .
+  vars BEFORESTEP RESTRICTSTEP AFTERSTEP STEP : MbtStep .
+  var VALUE : MbtValue .
+  var USAGES : Set{Usage} .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtUsageTransitionTarget(BIT, OLD, REQUESTED) =
+    mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+      req(mbtUsagePre(BIT, OLD), mbtRestrictCall(BIT, REQUESTED), mbtInfoProbe) .
+  eq CFG |= mbtUsageTransitionTarget(BIT, OLD, REQUESTED) = false [owise] .
+  eq reachUsageTransition(BIT, OLD, REQUESTED) =
+    <> mbtUsageTransitionTarget(BIT, OLD, REQUESTED) .
+endom
+
+omod MBT-TOY-TEST-USAGE-RESET is
+  pr MBT-REQ-OBJECTIVE .
+  op mbtUsageResetTarget : Nat -> Prop [ctor] .
+  op reachUsageReset : Nat -> Formula .
+  vars BIT BEFORECODE RESETCODE AFTERCODE CODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  var SLOT : Int .
+  var KIND : Type .
+  var RET : ReturnCode? .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS AFTEROBS CALLOBS : MbtObservation .
+  vars BEFORESTEP RESETSTEP AFTERSTEP STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtUsageResetTarget(BIT) =
+    mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+      req(mbtResetPre(BIT), mbtResetCall, mbtInfoProbe) .
+  eq CFG |= mbtUsageResetTarget(BIT) = false [owise] .
+  eq reachUsageReset(BIT) = <> mbtUsageResetTarget(BIT) .
+endom
+
+omod MBT-TOY-TEST-NULL-RESPONSE is
+  pr MBT-REQ-OBJECTIVE .
+  op mbtNullResponseTarget : TeeApi -> Prop [ctor] .
+  op reachNullResponse : TeeApi -> Formula .
+  vars CODE : Nat .
+  var API : TeeApi .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var STEP : MbtStep .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtNullResponseTarget(API) =
+    mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+      req(mbtNullPre, mbtNullCall(API), mbtNoProbe) .
+  eq CFG |= mbtNullResponseTarget(API) = false [owise] .
+  eq reachNullResponse(API) = <> mbtNullResponseTarget(API) .
+endom
+
+omod MBT-TOY-TEST-NULL-NOOP is
+  pr MBT-REQ-OBJECTIVE .
+  op mbtNullNoopTarget : TeeApi Int Nat -> Prop [ctor] .
+  op reachNullNoop : TeeApi Int Nat -> Formula .
+  vars BIT CODE BEFORECODE CALLCODE AFTERCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  vars SLOT WATCH : Int .
+  var API : TeeApi .
+  var KIND : Type .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS CALLOBS AFTEROBS OBS : MbtObservation .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtNullNoopTarget(API, WATCH, BIT) =
+    mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+      req(mbtNoopPre(WATCH, BIT), mbtNoopCall(API), mbtWatchInfoProbe(WATCH)) .
+  eq CFG |= mbtNullNoopTarget(API, WATCH, BIT) = false [owise] .
+  eq reachNullNoop(API, WATCH, BIT) = <> mbtNullNoopTarget(API, WATCH, BIT) .
+endom
+
+omod MBT-TOY-TEST-OBJECT-INDEPENDENCE is
+  pr MBT-REQ-OBJECTIVE .
+  op mbtObjectIndependenceTarget : TeeApi Int Int Nat -> Prop [ctor] .
+  op reachObjectIndependence : TeeApi Int Int Nat -> Formula .
+  vars BIT CODE BEFORECODE CALLCODE AFTERCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  vars SLOT ACTOR WATCH : Int .
+  var API : TeeApi .
+  var KIND : Type .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS CALLOBS AFTEROBS OBS : MbtObservation .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtObjectIndependenceTarget(API, ACTOR, WATCH, BIT) =
+    mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+      req(mbtIsolationPre(WATCH, BIT), mbtIsolationCall(API, ACTOR),
+          mbtWatchInfoProbe(WATCH)) .
+  eq CFG |= mbtObjectIndependenceTarget(API, ACTOR, WATCH, BIT) = false [owise] .
+  eq reachObjectIndependence(API, ACTOR, WATCH, BIT) =
+    <> mbtObjectIndependenceTarget(API, ACTOR, WATCH, BIT) .
+endom
+
+omod MBT-TOY-TEST-POPULATE-LIFECYCLE is
+  pr MBT-ATOM-POPULATE-LIFECYCLE .
+  op mbtPopulateLifecycleTarget : Int Nat -> Prop [ctor] .
+  op reachPopulateLifecycle : Int Nat -> Formula .
+  vars WATCH : Int .
+  vars BIT BEFORECODE RESETCODE RESETINFOCODE POPCODE FINALCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  var KIND : Type .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS RESETOBS RESETINFOOBS POPOBS FINALOBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtPopulateLifecycleTarget(WATCH, BIT) =
+    not WASBLOCKED and mbtPopulateLifecycleValidBit(BIT) and
+    mbtPopulateLifecycleProtocol(mbtPopulateReverseCodes(CODES), EVENTS, WATCH, BIT) .
+  eq CFG |= mbtPopulateLifecycleTarget(WATCH, BIT) = false [owise] .
+  eq reachPopulateLifecycle(WATCH, BIT) = <> mbtPopulateLifecycleTarget(WATCH, BIT) .
+endom
+
+omod MBT-TOY-TEST-POPULATE-TWICE is
+  pr MBT-ATOM-POPULATE-TWICE .
+  op mbtPopulateTwiceTarget : Int -> Prop [ctor] .
+  op reachPopulateTwice : Int -> Formula .
+  vars WATCH : Int .
+  var CODE : Nat .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtPopulateTwiceTarget(WATCH) =
+    not WASBLOCKED and
+    mbtPopulateTwiceProtocol(mbtPopulateReverseCodes(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtPopulateTwiceTarget(WATCH) = false [owise] .
+  eq reachPopulateTwice(WATCH) = <> mbtPopulateTwiceTarget(WATCH) .
+endom
+
+omod MBT-TOY-TEST-OPERATION-KEY is
+  pr MBT-TOY-TEST-CRYPTO-COMMON .
+  --- Exercise SetOperationKey after successful object allocation/Populate and
+  --- operation allocation. Observe raw target/Panic/error, or post-operation
+  --- metadata. Correctness is whole GP trace membership, not this LTL filter.
+  op mbtOperationKeyTarget : Int -> Prop [ctor] .
+  op reachOperationKey : Int -> Formula .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= mbtOperationKeyTarget(WATCH) =
+    not BLOCKED and mbtCryptoProtocol(SetOperationKey, mbtCryptoReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtOperationKeyTarget(WATCH) = false [owise] .
+  eq reachOperationKey(WATCH) = <> mbtOperationKeyTarget(WATCH) .
+endom
+
+omod MBT-TOY-TEST-OPERATION-KEY2 is
+  pr MBT-TOY-TEST-CRYPTO-COMMON .
+  --- Exercise SetOperationKey2 with two successfully populated source bindings
+  --- including deliberate same-handle/material tests, then raw response/info.
+  --- Mandatory error/Panic outcomes are accepted as exercised negative tests.
+  op mbtOperationKey2Target : Int -> Prop [ctor] .
+  op reachOperationKey2 : Int -> Formula .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= mbtOperationKey2Target(WATCH) =
+    not BLOCKED and mbtCryptoProtocol(SetOperationKey2, mbtCryptoReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtOperationKey2Target(WATCH) = false [owise] .
+  eq reachOperationKey2(WATCH) = <> mbtOperationKey2Target(WATCH) .
+endom
+
+omod MBT-TOY-TEST-OPERATION-COPY is
+  pr MBT-TOY-TEST-CRYPTO-COMMON .
+  --- Exercise CopyOperation from a live operation with observed successful key
+  --- setting/copying to another live binding. Raw result and destination info
+  --- expose both invalid-target rejection and valid state-copy observations.
+  op mbtOperationCopyTarget : Int -> Prop [ctor] .
+  op reachOperationCopy : Int -> Formula .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= mbtOperationCopyTarget(WATCH) =
+    not BLOCKED and mbtCryptoProtocol(CopyOperation, mbtCryptoReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtOperationCopyTarget(WATCH) = false [owise] .
+  eq reachOperationCopy(WATCH) = <> mbtOperationCopyTarget(WATCH) .
+endom

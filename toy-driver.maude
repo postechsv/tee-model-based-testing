@@ -1,0 +1,456 @@
+--- Testing environment and observation adapters for the unchanged GP API rules.
+--- This module supplies calls and records their returns; it does not implement
+--- allocation, restriction, reset, information, or free semantics.
+
+omod MBT-TOY-DRIVER is
+  pr TEE-BEHAVIOR .
+  pr INT .
+  pr STRING .
+
+  sorts MbtStep MbtStep? MbtSteps MbtObservation MbtTrace MbtResult MbtBindings MbtValue .
+  op mbtNoBindings : -> MbtBindings [ctor] .
+  op mbtBinding : Int MbtValue MbtBindings -> MbtBindings [ctor] .
+  subsort MbtStep < MbtStep? .
+
+  --- Uniform call IR: API identifier, named inputs, named output bindings.
+  sorts MbtArg MbtArgs MbtOutput MbtOutputs MbtInputSpec MbtOutputSpec .
+  subsort MbtArg < MbtArgs .
+  subsort MbtOutput < MbtOutputs .
+  op mbtNoArgs : -> MbtArgs [ctor] .
+  op mbtNoOutputs : -> MbtOutputs [ctor] .
+  op _;_ : MbtArgs MbtArgs -> MbtArgs [ctor assoc id: mbtNoArgs] .
+  op _;_ : MbtOutputs MbtOutputs -> MbtOutputs [ctor assoc id: mbtNoOutputs] .
+  op mbtArg : String MbtValue -> MbtArg [ctor] .
+  op mbtOut : String Int -> MbtOutput [ctor] .
+  op mbtArgs : MbtArgs -> MbtInputSpec [ctor] .
+  op mbtBind : MbtOutputs -> MbtOutputSpec [ctor] .
+  op mbtNat : Nat -> MbtValue [ctor] .
+  op mbtType : Type -> MbtValue [ctor] .
+  op mbtAlgorithm : Algorithm -> MbtValue [ctor] .
+  op mbtMode : Mode -> MbtValue [ctor] .
+  op mbtUsages : Set{Usage} -> MbtValue [ctor] .
+  op mbtAttributes : Set{CryptoAttribute} -> MbtValue [ctor] .
+  op mbtRef : Int -> MbtValue [ctor] .
+  op mbtValueRef : Int -> MbtValue [ctor] .
+  sort MbtPolicy .
+  ops mbtLiveOrNull mbtRequireBound : -> MbtPolicy [ctor] .
+  op mbtHandleValue : Oid -> MbtValue [ctor] .
+  op mbtMissing : -> MbtValue [ctor] .
+  op mbtIdle : -> MbtStep? [ctor] .
+  op mbtInvoke : TeeApi MbtInputSpec MbtOutputSpec -> MbtStep [ctor] .
+  op mbtNil : -> MbtSteps [ctor] .
+  op mbtNext : MbtStep MbtSteps -> MbtSteps [ctor] .
+
+  op mbtReturned : ReturnCode? -> MbtObservation [ctor] .
+  op mbtInfoReturned : ReturnCode? Type Nat Nat Nat Nat Nat -> MbtObservation [ctor] .
+  sorts MbtKeyInfoList .
+  op mbtNoKeyInfo : -> MbtKeyInfoList [ctor] .
+  op mbtKeyInfo : Nat Nat MbtKeyInfoList -> MbtKeyInfoList [ctor] .
+  op mbtOperationInfo : ReturnCode? Algorithm OpClass Mode Nat Nat Nat Nat Nat -> MbtObservation [ctor] .
+  op mbtOperationInfoMultiple : ReturnCode? Algorithm OpClass Mode Nat Nat Nat State Nat MbtKeyInfoList -> MbtObservation [ctor] .
+  op mbtOperationInfoMultipleShort : ReturnCode? Nat -> MbtObservation [ctor] .
+  op mbtInvalidOperationInfoSize : Nat -> MbtObservation [ctor] .
+  op mbtPanicked : -> MbtObservation [ctor] .
+  op mbtNoEvents : -> MbtTrace [ctor] .
+  op mbtEvent : MbtObservation MbtTrace -> MbtTrace [ctor] .
+  op mbtTrace : MbtTrace -> MbtResult [ctor] .
+
+  ops mbtRunner mbtTa mbtStorage mbtOs : -> Oid [ctor] .
+  class MbtRunner | todo : MbtSteps, active : MbtStep?,
+                    bindings : MbtBindings, events : MbtTrace .
+
+  var STEPS : MbtSteps .
+  var STEP : MbtStep .
+  var TRACE : MbtTrace .
+  var REST : Configuration .
+  vars HANDLE OLDHANDLE : Oid .
+  vars SLOT OTHER : Int .
+  vars BINDINGS RESTBINDINGS : MbtBindings .
+  var OBJTYPE : Type .
+  var ALGO : Algorithm .
+  var MODE : Mode .
+  var OC : OpClass .
+  var OSTATE : State .
+  vars B1 B2 B3 B4 : Bool .
+  var KEYINFO : TeeOperationInfoKeyList .
+  vars BITS OBJSIZE MAXSIZE DATASIZE DATAPOS : Nat .
+  var USAGES : Set{Usage} .
+  var ATTRS : Set{CryptoAttribute} .
+  var FLAGS : Set{DataAccessFlag} .
+  var API : TeeApi .
+  var CALL : Call .
+  var CALLSTATUS : CallStatus .
+  var RET : ReturnCode? .
+  var PARAMS : ArgList .
+
+  vars NAME OTHERNAME : String .
+  vars VALUE OLDVALUE : MbtValue .
+  vars ARGS RESULTS : MbtArgs .
+  var OUTPUTS : MbtOutputs .
+  var INPUT : MbtInputSpec .
+  var OUTPUT : MbtOutputSpec .
+  var POLICY : MbtPolicy .
+
+  --- Typed values share one path-local table; missing is distinct from zero.
+  op mbtValue : Int MbtBindings -> MbtValue .
+  eq mbtValue(SLOT, mbtNoBindings) = mbtMissing .
+  eq mbtValue(SLOT, mbtBinding(SLOT, VALUE, RESTBINDINGS)) = VALUE .
+  ceq mbtValue(SLOT, mbtBinding(OTHER, VALUE, RESTBINDINGS)) =
+    mbtValue(SLOT, RESTBINDINGS) if SLOT =/= OTHER .
+  op mbtHandleFromValue : MbtValue -> Oid .
+  eq mbtHandleFromValue(mbtHandleValue(HANDLE)) = HANDLE .
+  eq mbtHandleFromValue(mbtMissing) = null .
+  op mbtHandle : Int MbtBindings -> Oid .
+  eq mbtHandle(-1, BINDINGS) = null .
+  ceq mbtHandle(SLOT, BINDINGS) = mbtHandleFromValue(mbtValue(SLOT, BINDINGS)) if SLOT >= 0 .
+
+  op mbtSetBinding : Int MbtValue MbtBindings -> MbtBindings .
+  eq mbtSetBinding(SLOT, VALUE, mbtNoBindings) = mbtBinding(SLOT, VALUE, mbtNoBindings) .
+  eq mbtSetBinding(SLOT, VALUE, mbtBinding(SLOT, OLDVALUE, RESTBINDINGS)) =
+    mbtBinding(SLOT, VALUE, RESTBINDINGS) .
+  ceq mbtSetBinding(SLOT, VALUE, mbtBinding(OTHER, OLDVALUE, RESTBINDINGS)) =
+    mbtBinding(OTHER, OLDVALUE, mbtSetBinding(SLOT, VALUE, RESTBINDINGS))
+    if SLOT =/= OTHER .
+
+  --- Named lookup makes input semantics independent of field ordering.
+  op mbtArgValue : String MbtArgs -> MbtValue .
+  eq mbtArgValue(NAME, mbtNoArgs) = mbtMissing .
+  eq mbtArgValue(NAME, mbtArg(NAME, VALUE) ; ARGS) = VALUE .
+  ceq mbtArgValue(NAME, mbtArg(OTHERNAME, VALUE) ; ARGS) =
+    mbtArgValue(NAME, ARGS) if NAME =/= OTHERNAME .
+  op mbtAsNat : MbtValue -> Nat .
+  op mbtAsType : MbtValue -> Type .
+  op mbtAsAlgorithm : MbtValue -> Algorithm .
+  op mbtAsMode : MbtValue -> Mode .
+  op mbtAsUsages : MbtValue -> Set{Usage} .
+  op mbtAsAttributes : MbtValue -> Set{CryptoAttribute} .
+  op mbtResolve : MbtValue MbtBindings -> Oid .
+  eq mbtAsNat(mbtNat(BITS)) = BITS .
+  eq mbtAsType(mbtType(OBJTYPE)) = OBJTYPE .
+  eq mbtAsAlgorithm(mbtAlgorithm(ALGO)) = ALGO .
+  eq mbtAsMode(mbtMode(MODE)) = MODE .
+  eq mbtAsUsages(mbtUsages(USAGES)) = USAGES .
+  eq mbtAsAttributes(mbtAttributes(ATTRS)) = ATTRS .
+  eq mbtResolve(mbtRef(SLOT), BINDINGS) = mbtHandle(SLOT, BINDINGS) .
+
+  op mbtScalarPresent : MbtValue -> Bool .
+  eq mbtScalarPresent(mbtNat(BITS)) = true .
+  eq mbtScalarPresent(VALUE) = false [owise] .
+  op mbtLiveHandle : MbtValue -> Bool .
+  eq mbtLiveHandle(mbtHandleValue(HANDLE)) = not nullHandle(HANDLE) .
+  eq mbtLiveHandle(VALUE) = false [owise] .
+  op mbtValueReady : MbtValue MbtBindings MbtPolicy -> Bool .
+  eq mbtValueReady(mbtRef(-1), BINDINGS, POLICY) = true .
+  eq mbtValueReady(mbtRef(SLOT), BINDINGS, mbtLiveOrNull) = true .
+  ceq mbtValueReady(mbtRef(SLOT), BINDINGS, mbtRequireBound) =
+    mbtLiveHandle(mbtValue(SLOT, BINDINGS)) if SLOT >= 0 .
+  eq mbtValueReady(mbtValueRef(SLOT), BINDINGS, POLICY) =
+    mbtScalarPresent(mbtValue(SLOT, BINDINGS)) .
+  eq mbtValueReady(VALUE, BINDINGS, POLICY) = true [owise] .
+  op mbtInputsReady : MbtArgs MbtBindings MbtPolicy -> Bool .
+  eq mbtInputsReady(mbtNoArgs, BINDINGS, POLICY) = true .
+  eq mbtInputsReady(mbtArg(NAME, VALUE) ; ARGS, BINDINGS, POLICY) =
+    mbtValueReady(VALUE, BINDINGS, POLICY) and mbtInputsReady(ARGS, BINDINGS, POLICY) .
+  op mbtReady : MbtStep MbtBindings MbtPolicy -> Bool .
+  eq mbtReady(mbtInvoke(API, mbtArgs(ARGS), OUTPUT), BINDINGS, POLICY) =
+    mbtInputsReady(ARGS, BINDINGS, POLICY) .
+
+  op mbtUsagesFromNat : Nat -> Set{Usage} .
+  eq mbtUsagesFromNat(BITS) =
+    (if (BITS rem 2) == 1 then usageExtractable else (empty).Set{Usage} fi,
+     if ((BITS quo 2) rem 2) == 1 then usageEncrypt else (empty).Set{Usage} fi,
+     if ((BITS quo 4) rem 2) == 1 then usageDecrypt else (empty).Set{Usage} fi,
+     if ((BITS quo 8) rem 2) == 1 then usageMac else (empty).Set{Usage} fi,
+     if ((BITS quo 16) rem 2) == 1 then usageSign else (empty).Set{Usage} fi,
+     if ((BITS quo 32) rem 2) == 1 then usageVerify else (empty).Set{Usage} fi,
+     if ((BITS quo 64) rem 2) == 1 then usageDerive else (empty).Set{Usage} fi) .
+  op mbtResolveUsages : MbtValue MbtBindings -> Set{Usage} .
+  eq mbtResolveUsages(mbtUsages(USAGES), BINDINGS) = USAGES .
+  eq mbtResolveUsages(mbtValueRef(SLOT), BINDINGS) =
+    mbtUsagesFromNat(mbtAsNat(mbtValue(SLOT, BINDINGS))) .
+
+  --- API adapters translate named inputs to the existing GP-model signatures.
+  op mbtCall : MbtStep MbtBindings -> Call .
+  eq mbtCall(mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    AllocateTransientObject[# mbtAsType(mbtArgValue("objectType", ARGS))
+      # mbtAsNat(mbtArgValue("maxObjectSize", ARGS))] .
+  eq mbtCall(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    GetObjectInfo1[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(RestrictObjectUsage1, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    RestrictObjectUsage1[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)
+      # mbtResolveUsages(mbtArgValue("objectUsage", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(ResetTransientObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    ResetTransientObject[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    PopulateTransientObject[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)
+      # mbtAsAttributes(mbtArgValue("attrs", ARGS))] .
+  eq mbtCall(mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    copyObjAttrs1[# mbtResolve(mbtArgValue("destObject", ARGS), BINDINGS)
+      # mbtResolve(mbtArgValue("srcObject", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    FreeTransientObject[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(allocOperation, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    allocOperation[# mbtAsAlgorithm(mbtArgValue("algorithm", ARGS))
+      # mbtAsMode(mbtArgValue("mode", ARGS)) # mbtAsNat(mbtArgValue("maxKeySize", ARGS))] .
+  eq mbtCall(mbtInvoke(SetOperationKey, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    SetOperationKey[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)
+      # mbtResolve(mbtArgValue("key", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(SetOperationKey2, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    SetOperationKey2[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)
+      # mbtResolve(mbtArgValue("key1", ARGS), BINDINGS)
+      # mbtResolve(mbtArgValue("key2", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(GetOperationInfo, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    GetOperationInfo[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)] .
+  --- A missing capacity retains the earlier full-buffer observer. A supplied
+  --- capacity is already abstracted from bytes to keyInformation slots.
+  op mbtOperationInfoMultipleCall : Oid MbtValue -> Call .
+  eq mbtOperationInfoMultipleCall(HANDLE, mbtMissing) =
+    GetOperationInfoMultiple[# HANDLE] .
+  eq mbtOperationInfoMultipleCall(HANDLE, mbtNat(BITS)) =
+    GetOperationInfoMultiple[# HANDLE # dataSize(BITS)] .
+  eq mbtCall(mbtInvoke(GetOperationInfoMultiple, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    mbtOperationInfoMultipleCall(
+      mbtResolve(mbtArgValue("operation", ARGS), BINDINGS),
+      mbtArgValue("operationSize", ARGS)) .
+  eq mbtCall(mbtInvoke(CopyOperation, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    CopyOperation[# mbtResolve(mbtArgValue("dstOperation", ARGS), BINDINGS)
+      # mbtResolve(mbtArgValue("srcOperation", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(FreeOperation, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    FreeOperation[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)] .
+
+  --- API-specific extraction exposes defined outputs under their GP names.
+  op mbtOutputValues : Call -> MbtArgs .
+  op mbtReturnNumber : ReturnCode? -> Nat .
+  eq mbtReturnNumber(success) = 0 .
+  eq mbtReturnNumber(errorOutOfMemory) = 4294901772 .
+  eq mbtReturnNumber(errorNotSupported) = 4294901770 .
+  eq mbtReturnNumber(errorBadParameters) = 4294901766 .
+  eq mbtReturnNumber(errorSecurity) = 4294901775 .
+  eq mbtReturnNumber(errorShortBuffer) = 4294901776 .
+  eq mbtOutputValues(AllocateTransientObject[# success # HANDLE]) =
+    mbtArg("object", mbtHandleValue(HANDLE)) ; mbtArg("result", mbtNat(0)) .
+  eq mbtOutputValues(allocOperation[# success # HANDLE]) =
+    mbtArg("operation", mbtHandleValue(HANDLE)) ; mbtArg("result", mbtNat(0)) .
+  eq mbtOutputValues(API[# noReturnCode PARAMS]) = mbtNoArgs .
+  eq mbtOutputValues(API[# RET PARAMS]) =
+    mbtArg("result", mbtNat(mbtReturnNumber(RET))) [owise] .
+
+  --- All output bindings use the same name-based application mechanism.
+  op mbtStoreOutput : Int MbtValue MbtBindings -> MbtBindings .
+  --- Failed allocations provide no defined object output; preserve the binding.
+  eq mbtStoreOutput(SLOT, mbtMissing, BINDINGS) = BINDINGS .
+  eq mbtStoreOutput(SLOT, VALUE, BINDINGS) = mbtSetBinding(SLOT, VALUE, BINDINGS) [owise] .
+  op mbtApplyOutputs : MbtOutputs MbtArgs MbtBindings -> MbtBindings .
+  eq mbtApplyOutputs(mbtNoOutputs, RESULTS, BINDINGS) = BINDINGS .
+  eq mbtApplyOutputs(mbtOut(NAME, SLOT) ; OUTPUTS, RESULTS, BINDINGS) =
+    mbtApplyOutputs(OUTPUTS, RESULTS,
+      mbtStoreOutput(SLOT, mbtArgValue(NAME, RESULTS), BINDINGS)) .
+
+  --- Handle release is a lifecycle policy; it is not an output binding.
+  op mbtClearRef : MbtValue MbtBindings -> MbtBindings .
+  eq mbtClearRef(mbtRef(-1), BINDINGS) = BINDINGS .
+  ceq mbtClearRef(mbtRef(SLOT), BINDINGS) =
+    mbtSetBinding(SLOT, mbtMissing, BINDINGS) if SLOT >= 0 .
+  op mbtAfterCall : TeeApi MbtInputSpec Call MbtBindings -> MbtBindings .
+  eq mbtAfterCall(FreeTransientObject, mbtArgs(ARGS), FreeTransientObject[PARAMS], BINDINGS) =
+    mbtClearRef(mbtArgValue("object", ARGS), BINDINGS) .
+  eq mbtAfterCall(FreeOperation, mbtArgs(ARGS), FreeOperation[PARAMS], BINDINGS) =
+    mbtClearRef(mbtArgValue("operation", ARGS), BINDINGS) .
+  eq mbtAfterCall(API, INPUT, CALL, BINDINGS) = BINDINGS [owise] .
+  op mbtReturnedBindings : MbtStep Call MbtBindings -> MbtBindings .
+  eq mbtReturnedBindings(mbtInvoke(API, INPUT, mbtBind(OUTPUTS)), CALL, BINDINGS) =
+    mbtApplyOutputs(OUTPUTS, mbtOutputValues(CALL),
+      mbtAfterCall(API, INPUT, CALL, BINDINGS)) .
+
+  --- Serialization only: the GP model represents usages as a symbolic set.
+  --- This declared projection records the seven defined usage bits (0x7f).
+  op mbtUsageMask : Set{Usage} -> Nat .
+  eq mbtUsageMask(USAGES) =
+    (if usageExtractable in USAGES then 1 else 0 fi) +
+    (if usageEncrypt in USAGES then 2 else 0 fi) +
+    (if usageDecrypt in USAGES then 4 else 0 fi) +
+    (if usageMac in USAGES then 8 else 0 fi) +
+    (if usageSign in USAGES then 16 else 0 fi) +
+    (if usageVerify in USAGES then 32 else 0 fi) +
+    (if usageDerive in USAGES then 64 else 0 fi) .
+
+  op mbtObserve : Call -> MbtObservation .
+  op mbtOpFlags : Bool Bool Bool Bool -> Nat .
+  eq mbtOpFlags(B1, B2, B3, B4) =
+    (if B1 then 524288 else 0 fi) + (if B2 then 262144 else 0 fi) +
+    (if B3 then 131072 else 0 fi) + (if B4 then 1048576 else 0 fi) .
+  op mbtObserveKeys : TeeOperationInfoKeyList -> MbtKeyInfoList .
+  eq mbtObserveKeys(noKeyInformation) = mbtNoKeyInfo .
+  eq mbtObserveKeys(teeOperationInfoKey(BITS, USAGES) ; KEYINFO) =
+    mbtKeyInfo(BITS, mbtUsageMask(USAGES), mbtObserveKeys(KEYINFO)) .
+  eq mbtObserve(GetObjectInfo1[# success # teeObjectInfo(OBJTYPE, OBJSIZE,
+       MAXSIZE, USAGES, dataSize(DATASIZE), pos(DATAPOS), FLAGS)]) =
+    mbtInfoReturned(success, OBJTYPE, OBJSIZE, MAXSIZE,
+      mbtUsageMask(USAGES), DATASIZE, DATAPOS) .
+  eq mbtObserve(GetOperationInfo[# noReturnCode # teeOperationInfo(ALGO, OC, MODE,
+       dataSize(DATASIZE), MAXSIZE, OBJSIZE, USAGES, B1, B2, B3, B4)]) =
+    mbtOperationInfo(noReturnCode, ALGO, OC, MODE, DATASIZE, MAXSIZE, OBJSIZE,
+      mbtUsageMask(USAGES), mbtOpFlags(B1, B2, B3, B4)) .
+  eq mbtObserve(GetOperationInfoMultiple[# success # teeOperationInfoMultiple(ALGO, OC, MODE,
+       dataSize(DATASIZE), MAXSIZE, B1, B2, B3, B4, OSTATE, BITS, KEYINFO)]) =
+    mbtOperationInfoMultiple(success, ALGO, OC, MODE, DATASIZE, MAXSIZE,
+      mbtOpFlags(B1, B2, B3, B4), OSTATE, BITS, mbtObserveKeys(KEYINFO)) .
+  eq mbtObserve(GetOperationInfoMultiple[# errorShortBuffer # dataSize(BITS)]) =
+    mbtOperationInfoMultipleShort(errorShortBuffer, BITS) .
+  eq mbtObserve(API[# RET PARAMS]) = mbtReturned(RET) [owise] .
+
+  op mbtStart : MbtSteps -> Configuration .
+  eq mbtStart(STEPS) =
+    < mbtTa : TAKernel | status : (normal).AppStatus,
+        storage : mbtStorage, os-kernel : mbtOs, counter : 0,
+        api-call : noCall >
+    < mbtRunner : MbtRunner | todo : STEPS, active : mbtIdle,
+        bindings : mbtNoBindings, events : mbtNoEvents > .
+
+  rl [mbt-supply-input] :
+    < mbtRunner : MbtRunner | todo : mbtNext(STEP, STEPS),
+        active : mbtIdle, bindings : BINDINGS >
+    < mbtTa : TAKernel | status : (normal).AppStatus, api-call : noCall >
+    =>
+    < mbtRunner : MbtRunner | todo : STEPS, active : STEP >
+    < mbtTa : TAKernel | api-call : init(mbtCall(STEP, BINDINGS)) > .
+
+  eq [mbt-observe-return] :
+    < mbtRunner : MbtRunner | active : STEP, bindings : BINDINGS, events : TRACE >
+    < mbtTa : TAKernel | status : (normal).AppStatus, api-call : return(CALL) >
+    =
+    < mbtRunner : MbtRunner | active : mbtIdle,
+        bindings : mbtReturnedBindings(STEP, CALL, BINDINGS),
+        events : mbtEvent(mbtObserve(CALL), TRACE) >
+    < mbtTa : TAKernel | api-call : noCall > .
+
+  rl [mbt-observe-panic] :
+    < mbtRunner : MbtRunner | active : STEP, events : TRACE >
+    < mbtTa : TAKernel | status : panic, api-call : CALLSTATUS >
+    =>
+    < mbtRunner : MbtRunner | active : mbtIdle, todo : mbtNil,
+        events : mbtEvent(mbtPanicked, TRACE) >
+    < mbtTa : TAKernel | > .
+
+  op mbtRun : Configuration -> MbtResult .
+  eq mbtRun(< mbtRunner : MbtRunner | todo : mbtNil, active : mbtIdle,
+       events : TRACE > REST) = mbtTrace(TRACE) .
+endom
+
+--- Generic API input relation. JSON supplies the finite candidate domain;
+--- no API order, mandatory observation call, prefix or suffix is encoded here.
+omod MBT-TOY-GENERATOR is
+  pr MBT-TOY-DRIVER .
+
+  sorts MbtDomain MbtCodes MbtBlocked MbtPhase .
+  ops mbtChoosing mbtRunning : -> MbtPhase [ctor] .
+  op mbtNoCandidates : -> MbtDomain [ctor] .
+  op mbtCandidate : Nat MbtStep MbtDomain -> MbtDomain [ctor] .
+  op mbtCodesNil : -> MbtCodes [ctor] .
+  op mbtCode : Nat MbtCodes -> MbtCodes [ctor] .
+  op mbtNoBlocked : -> MbtBlocked [ctor] .
+  op mbtBlock : MbtCodes MbtBlocked -> MbtBlocked [ctor] .
+
+  op mbtGenerator : -> Oid [ctor] .
+  class MbtGenerator | generationPhase : MbtPhase, remainingCalls : Nat,
+    candidates : MbtDomain, candidateCursor : MbtDomain,
+    currentCode : Nat, inputCodes : MbtCodes, excludedInputs : MbtBlocked,
+    bindingPolicy : MbtPolicy .
+
+  op mbtGenState : Configuration -> Configuration [ctor] .
+  --- A checkpoint is reached only after a supplied API call has returned or
+  --- panicked and the observation has been recorded. It is not a chosen end.
+  --- Normal checkpoints may continue; panic/budget checkpoints are terminal.
+  op mbtCheckpoint : MbtCodes MbtTrace Bool Configuration -> Configuration [ctor] .
+
+  vars CODES OTHERCODES : MbtCodes .
+  var BLOCKED : MbtBlocked .
+  vars DOMAIN CURSOR RESTDOMAIN : MbtDomain .
+  vars BOUND REMAINING CODE OTHERCODE : Nat .
+  var STEP : MbtStep .
+  var EVENTS : MbtTrace .
+  var CFG : Configuration .
+  var WASBLOCKED : Bool .
+  var POLICY : MbtPolicy .
+  var BINDINGS : MbtBindings .
+
+  op mbtAppendCode : MbtCodes Nat -> MbtCodes .
+  eq mbtAppendCode(mbtCodesNil, CODE) = mbtCode(CODE, mbtCodesNil) .
+  eq mbtAppendCode(mbtCode(CODE, CODES), OTHERCODE) =
+    mbtCode(CODE, mbtAppendCode(CODES, OTHERCODE)) .
+
+  op mbtIsBlocked : MbtCodes MbtBlocked -> Bool .
+  eq mbtIsBlocked(CODES, mbtNoBlocked) = false .
+  eq mbtIsBlocked(CODES, mbtBlock(OTHERCODES, BLOCKED)) =
+    if CODES == OTHERCODES then true else mbtIsBlocked(CODES, BLOCKED) fi .
+
+  op mbtInputBlocked : Configuration -> Configuration [ctor] .
+  op mbtAnyReady : MbtDomain MbtBindings MbtPolicy -> Bool .
+  eq mbtAnyReady(mbtNoCandidates, BINDINGS, POLICY) = false .
+  eq mbtAnyReady(mbtCandidate(CODE, STEP, DOMAIN), BINDINGS, POLICY) =
+    mbtReady(STEP, BINDINGS, POLICY) or mbtAnyReady(DOMAIN, BINDINGS, POLICY) .
+
+  op mbtGenerate : Nat MbtDomain MbtBlocked -> Configuration .
+  op mbtGenerate : Nat MbtDomain MbtBlocked MbtPolicy -> Configuration .
+  eq mbtGenerate(BOUND, DOMAIN, BLOCKED) = mbtGenerate(BOUND, DOMAIN, BLOCKED, mbtLiveOrNull) .
+  eq mbtGenerate(BOUND, DOMAIN, BLOCKED, POLICY) =
+    mbtGenState(< mbtGenerator : MbtGenerator |
+      generationPhase : mbtChoosing, remainingCalls : BOUND,
+      candidates : DOMAIN, candidateCursor : DOMAIN, currentCode : 0,
+      inputCodes : mbtCodesNil, excludedInputs : BLOCKED, bindingPolicy : POLICY >
+      mbtStart(mbtNil)) .
+
+  --- Select only materializable inputs; skipping must retain an enabled choice.
+  crl [mbtg-skip-candidate] :
+    mbtGenState(< mbtGenerator : MbtGenerator | generationPhase : mbtChoosing,
+      bindingPolicy : POLICY, candidateCursor : mbtCandidate(CODE, STEP, RESTDOMAIN) >
+      < mbtRunner : MbtRunner | bindings : BINDINGS > CFG)
+    =>
+    mbtGenState(< mbtGenerator : MbtGenerator | candidateCursor : RESTDOMAIN >
+      < mbtRunner : MbtRunner | > CFG)
+    if mbtAnyReady(RESTDOMAIN, BINDINGS, POLICY) .
+
+  crl [mbtg-select-candidate] :
+    mbtGenState(< mbtGenerator : MbtGenerator | generationPhase : mbtChoosing,
+      bindingPolicy : POLICY, remainingCalls : s(REMAINING),
+      candidateCursor : mbtCandidate(CODE, STEP, RESTDOMAIN) >
+      < mbtRunner : MbtRunner | todo : mbtNil, active : mbtIdle, bindings : BINDINGS >
+      < mbtTa : TAKernel | status : (normal).AppStatus, api-call : noCall > CFG)
+    =>
+    mbtGenState(< mbtGenerator : MbtGenerator | generationPhase : mbtRunning,
+      remainingCalls : REMAINING, currentCode : CODE >
+      < mbtRunner : MbtRunner | todo : mbtNext(STEP, mbtNil) >
+      < mbtTa : TAKernel | > CFG)
+    if mbtReady(STEP, BINDINGS, POLICY) .
+
+  --- A dataflow dead end is neither a GP model gap nor an API observation.
+  crl [mbtg-no-enabled-input] :
+    mbtGenState(< mbtGenerator : MbtGenerator | generationPhase : mbtChoosing,
+      bindingPolicy : POLICY, candidateCursor : CURSOR >
+      < mbtRunner : MbtRunner | todo : mbtNil, active : mbtIdle, bindings : BINDINGS > CFG)
+    =>
+    mbtInputBlocked(< mbtGenerator : MbtGenerator | > < mbtRunner : MbtRunner | > CFG)
+    if not mbtAnyReady(CURSOR, BINDINGS, POLICY) .
+
+  rl [mbtg-record-checkpoint] :
+    mbtGenState(< mbtGenerator : MbtGenerator |
+      generationPhase : mbtRunning, currentCode : CODE, inputCodes : CODES,
+      candidates : DOMAIN, excludedInputs : BLOCKED >
+      < mbtRunner : MbtRunner | todo : mbtNil, active : mbtIdle, events : EVENTS > CFG)
+    =>
+    mbtCheckpoint(mbtAppendCode(CODES, CODE), EVENTS,
+      mbtIsBlocked(mbtAppendCode(CODES, CODE), BLOCKED),
+      < mbtGenerator : MbtGenerator | generationPhase : mbtChoosing,
+        inputCodes : mbtAppendCode(CODES, CODE), candidateCursor : DOMAIN >
+      < mbtRunner : MbtRunner | > CFG) .
+
+  --- Blocking is exact, not prefix blocking: an excluded checkpoint can still
+  --- continue to a longer input trace. Panic and budget exhaustion cannot.
+  rl [mbtg-continue-checkpoint] :
+    mbtCheckpoint(CODES, EVENTS, WASBLOCKED,
+      < mbtGenerator : MbtGenerator | remainingCalls : s(REMAINING) >
+      < mbtTa : TAKernel | status : (normal).AppStatus, api-call : noCall > CFG)
+    =>
+    mbtGenState(< mbtGenerator : MbtGenerator | >
+      < mbtTa : TAKernel | > CFG) .
+endom

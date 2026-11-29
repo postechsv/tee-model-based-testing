@@ -1,0 +1,520 @@
+{
+  "schema_version": 1,
+  "gp_version": "1.3.1",
+  "interpretation": {
+    "supported_clause_ids": "Clauses assessed in at least the stated projection",
+    "partial_clause_ids": "Supported clauses whose full source domain or state relation is not established",
+    "unbound_clause_ids": "Source clauses not assessed by this goal",
+    "scope": "Reviewed fixture/projection metadata; does not replace the existing generated suite binding scope",
+    "derived_id": "A derived frame objective, not a claim that the anchor cards are fully assessed",
+    "parameters.usage_bits_role": "gp_card_variant enumerates the GP card variants.b values for Restrict; observation_partition selects a public metadata bit to probe without claiming an additional GP card variant."
+  },
+  "bindings": [
+    {
+      "goal_family": "usage-transition",
+      "source_case_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0",
+      "card_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask0",
+      "status": "partial_binding",
+      "parameters": {
+        "old_bit": 0,
+        "requested_bit": 0,
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "gp_card_variant"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage",
+        "non_usage_state"
+      ],
+      "partial_clause_ids": [
+        "usage",
+        "non_usage_state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "uninitialized AES-128 transient object",
+        "observed_projection": "GP-defined seven usage bits and six public object-info fields",
+        "not_covered": [
+          "initialized transient object",
+          "initialized persistent object",
+          "attributes and key material",
+          "stream contents and position",
+          "reserved usage bits",
+          "fault and recovery"
+        ]
+      }
+    },
+    {
+      "goal_family": "usage-transition",
+      "source_case_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1",
+      "card_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old0_mask1",
+      "status": "partial_binding",
+      "parameters": {
+        "old_bit": 0,
+        "requested_bit": 1,
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "gp_card_variant"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage",
+        "non_usage_state"
+      ],
+      "partial_clause_ids": [
+        "usage",
+        "non_usage_state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "uninitialized AES-128 transient object",
+        "observed_projection": "GP-defined seven usage bits and six public object-info fields",
+        "not_covered": [
+          "initialized transient object",
+          "initialized persistent object",
+          "attributes and key material",
+          "stream contents and position",
+          "reserved usage bits",
+          "fault and recovery"
+        ]
+      }
+    },
+    {
+      "goal_family": "usage-transition",
+      "source_case_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0",
+      "card_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0",
+      "status": "partial_binding",
+      "parameters": {
+        "old_bit": 1,
+        "requested_bit": 0,
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "gp_card_variant"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage",
+        "non_usage_state"
+      ],
+      "partial_clause_ids": [
+        "usage",
+        "non_usage_state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "uninitialized AES-128 transient object",
+        "observed_projection": "GP-defined seven usage bits and six public object-info fields",
+        "not_covered": [
+          "initialized transient object",
+          "initialized persistent object",
+          "attributes and key material",
+          "stream contents and position",
+          "reserved usage bits",
+          "fault and recovery"
+        ]
+      }
+    },
+    {
+      "goal_family": "usage-transition",
+      "source_case_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1",
+      "card_id": "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask1",
+      "status": "partial_binding",
+      "parameters": {
+        "old_bit": 1,
+        "requested_bit": 1,
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "gp_card_variant"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage",
+        "non_usage_state"
+      ],
+      "partial_clause_ids": [
+        "usage",
+        "non_usage_state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "uninitialized AES-128 transient object",
+        "observed_projection": "GP-defined seven usage bits and six public object-info fields",
+        "not_covered": [
+          "initialized transient object",
+          "initialized persistent object",
+          "attributes and key material",
+          "stream contents and position",
+          "reserved usage bits",
+          "fault and recovery"
+        ]
+      }
+    },
+    {
+      "goal_family": "usage-reset",
+      "source_case_id": "GP131-TEE_ResetTransientObject-reset_material_and_rights",
+      "card_id": "GP131-TEE_ResetTransientObject-reset_material_and_rights",
+      "status": "partial_binding",
+      "parameters": {
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage",
+        "container"
+      ],
+      "partial_clause_ids": [
+        "usage",
+        "container"
+      ],
+      "unbound_clause_ids": [
+        "uninitialized_material",
+        "repopulate"
+      ],
+      "scope": {
+        "fixture": "uninitialized restricted AES-128 transient object",
+        "observed_projection": "GP-defined seven usage bits and six public object-info fields",
+        "not_covered": [
+          "initialized transient object",
+          "key material destruction",
+          "attributes",
+          "full 32-bit usage",
+          "fault and recovery"
+        ]
+      }
+    },
+    {
+      "goal_family": "null-response",
+      "source_case_id": "GP131-TEE_GetObjectInfo1-invalid_handle",
+      "card_id": "GP131-TEE_GetObjectInfo1-invalid_handle",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "TEE_HANDLE_NULL",
+        "observed_projection": "TA terminal event",
+        "not_covered": [
+          "stale closed handle",
+          "foreign handle"
+        ]
+      }
+    },
+    {
+      "goal_family": "null-response",
+      "source_case_id": "GP131-TEE_RestrictObjectUsage1-invalid_handle",
+      "card_id": "GP131-TEE_RestrictObjectUsage1-invalid_handle",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "TEE_HANDLE_NULL",
+        "observed_projection": "TA terminal event",
+        "not_covered": [
+          "stale closed handle",
+          "foreign handle"
+        ]
+      }
+    },
+    {
+      "goal_family": "null-noop",
+      "source_case_id": "GP131-TEE_FreeTransientObject-null_noop",
+      "card_id": "GP131-TEE_FreeTransientObject-null_noop",
+      "status": "partial_binding",
+      "parameters": {
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [
+        "return",
+        "state"
+      ],
+      "partial_clause_ids": [
+        "state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "NULL call with separate watched live AES-128 transient object",
+        "observed_projection": "normal void return and six public object-info fields",
+        "not_covered": [
+          "unobserved internal and global state",
+          "resource accounting",
+          "key material and attributes",
+          "reserved usage bits"
+        ]
+      }
+    },
+    {
+      "goal_family": "null-noop",
+      "source_case_id": "GP131-TEE_ResetTransientObject-null_noop",
+      "card_id": "GP131-TEE_ResetTransientObject-null_noop",
+      "status": "partial_binding",
+      "parameters": {
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [
+        "return",
+        "state"
+      ],
+      "partial_clause_ids": [
+        "state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "NULL call with separate watched live AES-128 transient object",
+        "observed_projection": "normal void return and six public object-info fields",
+        "not_covered": [
+          "unobserved internal and global state",
+          "resource accounting",
+          "key material and attributes",
+          "reserved usage bits"
+        ]
+      }
+    },
+    {
+      "goal_family": "object-independence",
+      "derived_id": "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata",
+      "anchor_card_ids": [
+        "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+        "GP131-TEE_GetObjectInfo1-transient_information",
+        "GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0"
+      ],
+      "status": "partial_binding",
+      "parameters": {
+        "actor_api": "TEE_RestrictObjectUsage1",
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [],
+      "partial_clause_ids": [],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "two independently allocated live AES-128 transient objects",
+        "observed_projection": "normal actor return and six public fields of watched object",
+        "not_covered": [
+          "actor post-state correctness",
+          "private handle identity",
+          "key material and attributes",
+          "all internal effects"
+        ]
+      }
+    },
+    {
+      "goal_family": "object-independence",
+      "derived_id": "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata",
+      "anchor_card_ids": [
+        "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+        "GP131-TEE_GetObjectInfo1-transient_information",
+        "GP131-TEE_ResetTransientObject-reset_material_and_rights"
+      ],
+      "status": "partial_binding",
+      "parameters": {
+        "actor_api": "TEE_ResetTransientObject",
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [],
+      "partial_clause_ids": [],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "two independently allocated live AES-128 transient objects",
+        "observed_projection": "normal actor return and six public fields of watched object",
+        "not_covered": [
+          "actor post-state correctness",
+          "private handle identity",
+          "key material and attributes",
+          "all internal effects"
+        ]
+      }
+    },
+    {
+      "goal_family": "object-independence",
+      "derived_id": "DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata",
+      "anchor_card_ids": [
+        "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+        "GP131-TEE_GetObjectInfo1-transient_information",
+        "GP131-TEE_FreeTransientObject-deallocate_transient"
+      ],
+      "status": "partial_binding",
+      "parameters": {
+        "actor_api": "TEE_FreeTransientObject",
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [],
+      "partial_clause_ids": [],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "two independently allocated live AES-128 transient objects",
+        "observed_projection": "normal actor return and six public fields of watched object",
+        "not_covered": [
+          "actor post-state correctness",
+          "private handle identity",
+          "key material and attributes",
+          "all internal effects"
+        ]
+      }
+    },
+    {
+      "goal_family": "populate-lifecycle",
+      "source_case_id": "GP131-TEE_ResetTransientObject-reset_material_and_rights",
+      "card_id": "GP131-TEE_ResetTransientObject-reset_material_and_rights",
+      "status": "partial_binding",
+      "parameters": {
+        "usage_bits": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ],
+        "usage_bits_role": "observation_partition"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage",
+        "container",
+        "repopulate"
+      ],
+      "partial_clause_ids": [
+        "usage",
+        "container",
+        "repopulate"
+      ],
+      "unbound_clause_ids": [
+        "uninitialized_material"
+      ],
+      "scope": {
+        "fixture": "initialized AES transient object, Reset, different-key repopulation",
+        "observed_projection": "return forms, object-info metadata, explicit key length",
+        "not_covered": [
+          "key-byte equality and zeroization",
+          "full attribute-copy independence",
+          "persistent objects",
+          "handle flags",
+          "full 32-bit usage"
+        ]
+      },
+      "anchor_card_ids": [
+        "GP131-TEE_PopulateTransientObject-populate_copies_material"
+      ]
+    },
+    {
+      "goal_family": "populate-twice",
+      "source_case_id": "GP131-TEE_PopulateTransientObject-not_uninitialized_transient",
+      "card_id": "GP131-TEE_PopulateTransientObject-not_uninitialized_transient",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "already initialized AES transient object with duplicate Populate",
+        "observed_projection": "TA terminal event",
+        "not_covered": [
+          "invalid object",
+          "persistent object",
+          "other attribute failures"
+        ]
+      },
+      "anchor_card_ids": [
+        "GP131-TEE_PopulateTransientObject-populate_copies_material"
+      ]
+    }
+  ]
+}

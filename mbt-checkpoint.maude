@@ -1,0 +1,60 @@
+--- JSON의 API/인자 후보에서 자유로운 호출 순서를 탐색한다.
+--- 각 reach*는 원하는 관측 경로 조건이며, 부정식의 반례를 테스트로 추출한다.
+--- 목표를 처음 만족하는 API 관측 경계까지를 추출한다. 자동 prefix/suffix,
+--- Info 삽입, 임의 stop 선택은 없다. 반례는 GP 명세 위반을 의미하지 않는다.
+load model-checker.maude
+
+omod MBT-TOY-TEST-COMMON is
+  pr MBT-TOY-GENERATOR .
+  inc MODEL-CHECKER .
+  subsort Configuration < State .
+
+  ops mbtObserved mbtBlocked mbtPanicObserved : -> Prop [ctor] .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+  var OBS : MbtObservation .
+
+  --- API가 반환/panic하고 관측이 기록된 경계이다. 남은 후보가 소비되거나
+  --- 생성기가 임의로 종료한 상태라는 뜻이 아니다. 정상 경계에서는 계속 호출할 수 있다.
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtObserved = true .
+  eq CFG |= mbtObserved = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtBlocked = WASBLOCKED .
+  eq CFG |= mbtBlocked = false [owise] .
+
+  --- 두 목표가 공유하는 실제 GP-model panic 관측. 일반 오류 반환과 구분한다.
+  op mbtHasPanic : MbtTrace -> Bool .
+  eq mbtHasPanic(mbtNoEvents) = false .
+  eq mbtHasPanic(mbtEvent(mbtPanicked, EVENTS)) = true .
+  eq mbtHasPanic(mbtEvent(OBS, EVENTS)) = mbtHasPanic(EVENTS) [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= mbtPanicObserved =
+    mbtHasPanic(EVENTS) .
+  eq CFG |= mbtPanicObserved = false [owise] .
+
+  --- 반례 경로의 첫 목표 만족 checkpoint를 추출한다. 목표의 의미를 Python에
+  --- 중복 구현하지 않으며, 목표 이전의 전체 API 순서/인자 코드를 보존한다.
+  sort MbtWitnessResult .
+  op mbtWitness : MbtCodes MbtTrace -> MbtWitnessResult [ctor] .
+  ops mbtExhausted mbtWitnessError : -> MbtWitnessResult [ctor] .
+  op mbtFindWitness : ModelCheckResult Prop -> MbtWitnessResult .
+  op mbtScan : TransitionList Prop -> MbtWitnessResult .
+  op mbtFirstWitness : MbtWitnessResult MbtWitnessResult -> MbtWitnessResult .
+  vars PREFIX LOOP TAIL : TransitionList .
+  var ST : State .
+  var RULE : RuleName .
+  var TARGET : Prop .
+  var OTHER : MbtWitnessResult .
+
+  eq mbtFindWitness(true, TARGET) = mbtExhausted .
+  eq mbtFindWitness(false, TARGET) = mbtWitnessError .
+  eq mbtFindWitness(counterexample(PREFIX, LOOP), TARGET) =
+    mbtFirstWitness(mbtScan(PREFIX, TARGET), mbtScan(LOOP, TARGET)) .
+  eq mbtFirstWitness(mbtWitness(CODES, EVENTS), OTHER) = mbtWitness(CODES, EVENTS) .
+  eq mbtFirstWitness(mbtWitnessError, OTHER) = OTHER .
+  eq mbtScan(nil, TARGET) = mbtWitnessError .
+  ceq mbtScan({mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG), RULE} TAIL, TARGET) =
+    mbtWitness(CODES, EVENTS)
+    if mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |= TARGET .
+  eq mbtScan({ST, RULE} TAIL, TARGET) = mbtScan(TAIL, TARGET) [owise] .
+endom
