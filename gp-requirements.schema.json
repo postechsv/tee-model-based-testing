@@ -1,0 +1,477 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/postechsv/tee-formal-spec/mbt/gp-requirements.schema.json",
+  "title": "GP TEE Internal Core API requirement cards",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "gp_version",
+    "catalog_kind",
+    "source",
+    "provenance_status",
+    "summary",
+    "functions",
+    "cards",
+    "excluded"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "gp_version": {
+      "const": "1.3.1"
+    },
+    "catalog_kind": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object"
+    },
+    "provenance_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_distribution_verified",
+        "normative_strength_verified",
+        "verbatim_source_text_verified",
+        "note"
+      ],
+      "properties": {
+        "part_distribution_verified": {
+          "type": "boolean"
+        },
+        "normative_strength_verified": {
+          "type": "boolean"
+        },
+        "verbatim_source_text_verified": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "function_index",
+        "obligation_cards",
+        "excluded_supporting_records",
+        "directly_structured_cards",
+        "unstructured_cards",
+        "part_counts_pending"
+      ],
+      "properties": {
+        "function_index": {
+          "const": 155
+        },
+        "obligation_cards": {
+          "const": 927
+        },
+        "excluded_supporting_records": {
+          "const": 26
+        },
+        "directly_structured_cards": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unstructured_cards": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "part_counts_pending": {
+          "type": "boolean"
+        },
+        "verified_part_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "unresolved_part_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "minItems": 155,
+      "maxItems": 155,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "function",
+          "source",
+          "kind",
+          "deprecated"
+        ],
+        "properties": {
+          "function": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "$ref": "#/definitions/source"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "deprecated": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "cards": {
+      "type": "array",
+      "minItems": 927,
+      "maxItems": 927,
+      "items": {
+        "$ref": "#/definitions/card"
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "minItems": 26,
+      "maxItems": 26,
+      "items": {
+        "$ref": "#/definitions/excluded"
+      }
+    }
+  },
+  "definitions": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "section",
+        "pages"
+      ],
+      "properties": {
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uniqueItems": true
+        },
+        "part": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "section",
+              "page",
+              "heading"
+            ],
+            "properties": {
+              "section": {
+                "type": "string"
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "heading": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pdf_text_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "api_extract_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "api_clause_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "clause_page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pdf_file_clause_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pdf_file_heading_line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "approved_cross_section": {
+                "const": true
+              }
+            }
+          }
+        },
+        "strength": {
+          "enum": [
+            "SHALL",
+            "SHOULD"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "postcondition_clause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "returns_success",
+            "returns_void",
+            "panics",
+            "usage_and_mask",
+            "state_unchanged",
+            "object_uninitialized_and_key_material_removed",
+            "all_usage_bits_set",
+            "container_type_max_size_preserved_object_size_zero",
+            "repopulatable_with_different_material",
+            "initialized_with_supplied_attributes",
+            "independent_of_caller_attribute_buffers"
+          ]
+        },
+        "paraphrase": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "function",
+        "source",
+        "formalized"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "function": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/definitions/source"
+        },
+        "formalized": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "out_of_model_scope",
+            "needs_fault_injection",
+            "not_yet"
+          ]
+        },
+        "precondition": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "arguments": {
+          "type": "object"
+        },
+        "postcondition": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/postcondition_clause"
+          }
+        },
+        "variants": {
+          "type": "object",
+          "description": "Only parameter choices that instantiate distinct source-card objectives.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "applicability": {
+          "type": "object",
+          "description": "Documented input contexts; these do not multiply objectives.",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" },
+            "uniqueItems": true
+          }
+        },
+        "observation_contexts": {
+          "type": "object",
+          "description": "Follow-up observation choices; these do not multiply objectives.",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" },
+            "uniqueItems": true
+          }
+        },
+        "observations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object"
+          }
+        },
+        "deviation": {
+          "enum": [
+            "none",
+            "handle",
+            "state",
+            "value",
+            "buffer",
+            "unclassified"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "formalized": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "precondition",
+          "arguments",
+          "postcondition",
+          "variants",
+          "observations",
+          "deviation"
+        ],
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "reason"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "precondition"
+              ]
+            },
+            {
+              "required": [
+                "arguments"
+              ]
+            },
+            {
+              "required": [
+                "postcondition"
+              ]
+            },
+            {
+              "required": [
+                "variants"
+              ]
+            },
+            {
+              "required": [
+                "applicability"
+              ]
+            },
+            {
+              "required": [
+                "observation_contexts"
+              ]
+            },
+            {
+              "required": [
+                "observations"
+              ]
+            },
+            {
+              "required": [
+                "deviation"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "excluded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "function",
+        "source",
+        "reason"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "function": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/definitions/source"
+        },
+        "reason": {
+          "enum": [
+            "input_fixture_constraint",
+            "unresolved_source",
+            "undefined_domain_notice"
+          ]
+        },
+        "catalog_statement": {
+          "$ref": "#/definitions/statement"
+        }
+      }
+    }
+  }
+}
