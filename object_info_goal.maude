@@ -1,0 +1,108 @@
+--- GP 5.5.1 transient object information directly after allocation.
+--- The objective selects a live AES container and a raw GetObjectInfo1 call.
+--- Its return fields are assertions in object_info_requirement.py, not filters.
+
+omod MBT-OBJECT-INFO-INITIAL-GOAL is
+  pr MBT-REQ-OBJECTIVE .
+
+  op mbtObjectInfoInitialInput : Nat -> MbtStep .
+  op mbtObjectInfoInitialReverse : MbtCodes -> MbtCodes .
+  op mbtObjectInfoInitialOutputSlot : String MbtOutputs -> Int .
+  op mbtObjectInfoInitialBoundary : MbtStep MbtObservation Int -> Int .
+  op mbtObjectInfoInitialFresh : MbtCodes MbtTrace Int -> Bool .
+  op mbtObjectInfoInitialCall : MbtStep Int -> Bool .
+  op mbtObjectInfoInitialProtocol : MbtCodes MbtTrace Int -> Bool .
+  op mbtObjectInfoInitialTarget : Int -> Prop [ctor] .
+  op reachObjectInfoInitial : Int -> Formula .
+
+  vars CODE INFOCODE SIZE : Nat .
+  vars SLOT WATCH : Int .
+  vars NAME OTHERNAME : String .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var STEP : MbtStep .
+  var OBS : MbtObservation .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtObjectInfoInitialReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtObjectInfoInitialReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtObjectInfoInitialReverse(CODES), CODE) .
+  eq mbtObjectInfoInitialOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtObjectInfoInitialOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtObjectInfoInitialOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtObjectInfoInitialOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  --- Boundary 1: successful AES allocation of WATCH, size 128/192/256.
+  --- Boundary -1: a subsequent mutation invalidates the initial-state probe.
+  --- Boundary 0: an unrelated call or read-only Info may be skipped.
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), mbtBind(OUTPUTS)),
+      mbtReturned(success), WATCH) =
+    if mbtObjectInfoInitialOutputSlot("object", OUTPUTS) == WATCH
+      then if (mbtArgValue("objectType", ARGS) == mbtType(typeAes)) and
+              ((mbtArgValue("maxObjectSize", ARGS) == mbtNat(128)) or
+               (mbtArgValue("maxObjectSize", ARGS) == mbtNat(192)) or
+               (mbtArgValue("maxObjectSize", ARGS) == mbtNat(256)))
+           then 1 else -1 fi
+      else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(success), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(GenerateKey, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(success), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(success), WATCH) =
+    if mbtArgValue("destObject", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(RestrictObjectUsage1, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(success), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(ResetTransientObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(noReturnCode), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(noReturnCode), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(
+      mbtInvoke(CloseObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(noReturnCode), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtObjectInfoInitialBoundary(STEP, OBS, WATCH) = 0 [owise] .
+
+  eq mbtObjectInfoInitialFresh(mbtCode(CODE, CODES),
+      mbtEvent(OBS, EVENTS), WATCH) =
+    if mbtObjectInfoInitialBoundary(mbtObjectInfoInitialInput(CODE), OBS, WATCH) == 0
+      then mbtObjectInfoInitialFresh(CODES, EVENTS, WATCH)
+      else mbtObjectInfoInitialBoundary(mbtObjectInfoInitialInput(CODE), OBS, WATCH) == 1 fi .
+  eq mbtObjectInfoInitialFresh(CODES, EVENTS, WATCH) = false [owise] .
+
+  --- JSON: {"api":"TEE_GetObjectInfo1","args":{"object":{"ref":"x"}}}.
+  --- Meaning: observe GetObjectInfo1 on an AES object since its successful
+  --- initial allocation. The Info return and six public fields are not
+  --- constrained here; the GP checker compares them after execution.
+  eq mbtObjectInfoInitialCall(
+      mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT), WATCH) =
+    (WATCH >= 0) and (mbtArgValue("object", ARGS) == mbtRef(WATCH)) .
+  eq mbtObjectInfoInitialCall(STEP, WATCH) = false [owise] .
+  eq mbtObjectInfoInitialProtocol(mbtCode(INFOCODE, CODES),
+      mbtEvent(OBS, EVENTS), WATCH) =
+    mbtObjectInfoInitialCall(mbtObjectInfoInitialInput(INFOCODE), WATCH) and
+    mbtObjectInfoInitialFresh(CODES, EVENTS, WATCH) .
+  eq mbtObjectInfoInitialProtocol(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+      mbtObjectInfoInitialTarget(WATCH) =
+    not BLOCKED and mbtObjectInfoInitialProtocol(
+      mbtObjectInfoInitialReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtObjectInfoInitialTarget(WATCH) = false [owise] .
+  eq reachObjectInfoInitial(WATCH) = <> mbtObjectInfoInitialTarget(WATCH) .
+endom

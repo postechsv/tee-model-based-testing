@@ -11,6 +11,18 @@ from typing import Any
 import hashlib
 import json
 
+import copy_attrs_requirement
+import crypto_requirement_check
+import object_additional_requirement
+import digest_requirement
+import reset_requirement
+import object_info_requirement
+import populate_copy_requirement
+import copy_material_requirement
+import source_panic_requirement
+import clear_key_requirement
+import digest_accumulate_requirement
+
 CRYPTO_OPS = {"op_alloc", "op_set_key", "op_set_key2", "op_info",
               "op_info_multiple", "op_copy", "op_free"}
 CRYPTO_GOALS = {"operation-key": "op_set_key", "operation-key2": "op_set_key2",
@@ -878,6 +890,89 @@ def assess_populate_twice(binding: dict, steps: list[dict], observations: list[d
     return _finish_contract_assessment(result, capture_error, "no_successfully_initialized_duplicate_Populate")
 
 
+def validate_operation_null_binding(binding: Any, steps: list[dict], context: str) -> dict:
+    if not isinstance(binding, dict):
+        raise InputError(f"{context}: operation-null-noop binding must be an object")
+    if (binding.get("source_case_id") != "GP131-TEE_FreeOperation-null_noop"
+            or binding.get("api") != "TEE_FreeOperation"
+            or binding.get("template") != "resource_lifecycle"
+            or binding.get("instance_id") != "GP131-INSTANCE::TEE_FreeOperation::resource_lifecycle"
+            or binding.get("status") != "partial_binding"
+            or not isinstance(binding.get("scope"), dict)):
+        raise InputError(f"{context}: unreviewed operation-null-noop fixture")
+    slot = binding.get("watched_slot")
+    if type(slot) is not int or not 0 <= slot <= 15:
+        raise InputError(f"{context}: invalid watched operation slot")
+    if not isinstance(steps, list) or any(action.get("op") not in {"op_alloc", "op_info", "op_free"}
+                                          for action in steps):
+        raise InputError(f"{context}: unsupported operation-null-noop sequence")
+    return binding
+
+
+def _validate_crypto_source_binding(binding: Any, steps: list[dict], context: str,
+                                    source_id: str, api: str, template: str) -> dict:
+    if (not isinstance(binding, dict) or binding.get("source_case_id") != source_id
+            or binding.get("api") != api or binding.get("template") != template
+            or binding.get("instance_id") != f"GP131-INSTANCE::{api}::{template}"
+            or binding.get("status") != "partial_binding"
+            or not isinstance(binding.get("scope"), dict)):
+        raise InputError(f"{context}: unreviewed crypto source binding")
+    for name in ("watched_slot", "actor_slot"):
+        slot = binding.get(name)
+        if type(slot) is not int or not 0 <= slot <= 15:
+            raise InputError(f"{context}: invalid {name}")
+    if not isinstance(steps, list) or not steps or any(not isinstance(step, dict) for step in steps):
+        raise InputError(f"{context}: invalid crypto call sequence")
+    return binding
+
+
+def validate_operation_same_key_binding(binding: Any, steps: list[dict], context: str) -> dict:
+    return _validate_crypto_source_binding(
+        binding, steps, context, "GP131-TEE_SetOperationKey2-same_object",
+        "TEE_SetOperationKey2", "return_contract")
+
+
+def validate_operation_copy_incompatible_binding(binding: Any, steps: list[dict],
+                                                 context: str) -> dict:
+    selected = _validate_crypto_source_binding(
+        binding, steps, context, "GP131-TEE_CopyOperation-incompatible_handles",
+        "TEE_CopyOperation", "terminal_response")
+    if selected.get("reason") != "mode_mismatch":
+        raise InputError(f"{context}: mode-mismatch partition required")
+    return selected
+
+
+def validate_operation_copy_oversize_binding(binding: Any, steps: list[dict],
+                                             context: str) -> dict:
+    selected = _validate_crypto_source_binding(
+        binding, steps, context, "GP131-TEE_CopyOperation-incompatible_handles",
+        "TEE_CopyOperation", "terminal_response")
+    if selected.get("reason") != "source_key_exceeds_destination_max":
+        raise InputError(f"{context}: oversized-source-key partition required")
+    return selected
+
+
+def _validate_new_source_binding(binding: Any, steps: list[dict], context: str,
+                                 card_id: str, api: str, required_op: str) -> dict:
+    if (not isinstance(binding, dict) or binding.get("source_case_id") != card_id
+            or binding.get("api") != api or binding.get("status") != "partial_binding"
+            or not isinstance(binding.get("scope"), dict) or not binding["scope"]
+            or type(binding.get("watched_slot")) is not int
+            or binding["watched_slot"] < 0):
+        raise InputError(f"{context}: missing reviewed {api} binding")
+    if not any(step.get("op") == required_op and
+               (step.get("slot") == binding["watched_slot"] or
+                required_op == "close_object" and step.get("slot") == -1)
+               for step in steps):
+        raise InputError(f"{context}: reviewed {api} call is missing")
+    return binding
+
+
+def _source_validator(card_id: str, api: str, op: str):
+    return lambda binding, steps, context: _validate_new_source_binding(
+        binding, steps, context, card_id, api, op)
+
+
 REQUIREMENT_ORACLES = {
     "usage-transition": (validate_requirement_binding, assess_usage_transition),
     "usage-reset": (validate_reset_binding, assess_usage_reset),
@@ -886,6 +981,54 @@ REQUIREMENT_ORACLES = {
     "object-independence": (validate_object_independence_binding, assess_object_independence),
     "populate-lifecycle": (validate_populate_lifecycle_binding, assess_populate_lifecycle),
     "populate-twice": (validate_populate_twice_binding, assess_populate_twice),
+    "copy-attributes": (copy_attrs_requirement.validate_copy_attrs_binding,
+                        copy_attrs_requirement.assess_copy_attrs),
+    "operation-null-noop": (validate_operation_null_binding,
+                            crypto_requirement_check.assess_free_operation_null),
+    "operation-same-key": (validate_operation_same_key_binding,
+                           crypto_requirement_check.assess_set_operation_key2_same_object),
+    "operation-copy-incompatible": (validate_operation_copy_incompatible_binding,
+                                    crypto_requirement_check.assess_copy_operation_incompatible),
+    "operation-copy-oversize": (validate_operation_copy_oversize_binding,
+                                crypto_requirement_check.assess_copy_operation_oversize),
+    "close-null": (object_additional_requirement.validate_close_null_binding,
+                   object_additional_requirement.assess_close_null),
+    "generate-key": (object_additional_requirement.validate_generate_key_binding,
+                     object_additional_requirement.assess_generate_key),
+    "operation-info-initial": (_source_validator("GP131-TEE_GetOperationInfo-describe", "TEE_GetOperationInfo", "op_info"),
+                               crypto_requirement_check.assess_operation_info_initial),
+    "operation-copy-success": (_source_validator("GP131-TEE_CopyOperation-copy_state_and_keys", "TEE_CopyOperation", "op_copy"),
+                               crypto_requirement_check.assess_copy_operation_success),
+    "operation-copy-unkeyed": (_source_validator("GP131-TEE_CopyOperation-copy_state_and_keys", "TEE_CopyOperation", "op_copy"),
+                               crypto_requirement_check.assess_copy_operation_unkeyed),
+    "digest-short-buffer": (_source_validator("GP131-TEE_DigestDoFinal-short_nonxof", "TEE_DigestDoFinal", "digest_final"),
+                            digest_requirement.assess_digest_short_buffer),
+    "digest-final-hash": (_source_validator("GP131-TEE_DigestDoFinal-final_hash", "TEE_DigestDoFinal", "digest_final"),
+                          digest_requirement.assess_digest_final_hash),
+    "operation-reset-keyed": (_source_validator("GP131-TEE_ResetOperation-reset_preserves_keys", "TEE_ResetOperation", "op_reset"),
+                              reset_requirement.assess_reset_operation_keyed),
+    "object-info-initial": (object_info_requirement.validate_object_info_initial_binding,
+                            object_info_requirement.assess_object_info_initial),
+    "allocate-initial": (object_info_requirement.validate_allocate_initial_binding,
+                         object_info_requirement.assess_allocate_initial),
+    "operation-info-multiple-short": (_source_validator("GP131-TEE_GetOperationInfoMultiple-short_structure", "TEE_GetOperationInfoMultiple", "op_info_multiple"),
+                                      crypto_requirement_check.assess_operation_info_multiple_short),
+    "operation-info-multiple-full": (_source_validator("GP131-TEE_GetOperationInfoMultiple-describe_all_keys", "TEE_GetOperationInfoMultiple", "op_info_multiple"),
+                                     crypto_requirement_check.assess_operation_info_multiple_full),
+    "populate-copy": (populate_copy_requirement.validate_populate_copy_binding,
+                      populate_copy_requirement.assess_populate_copy),
+    "copy-material-derived": (copy_material_requirement.validate_copy_material_binding,
+                              copy_material_requirement.assess_copy_material),
+    "generate-key-repeated": (_source_validator("GP131-TEE_GenerateKey-not_uninitialized_transient", "TEE_GenerateKey", "generate_key"),
+                              source_panic_requirement.assess_source_panic),
+    "generate-key-oversized": (_source_validator("GP131-TEE_GenerateKey-unsupported_or_excessive_keysize", "TEE_GenerateKey", "generate_key"),
+                               source_panic_requirement.assess_source_panic),
+    "operation-reset-unkeyed": (_source_validator("GP131-TEE_ResetOperation-invalid_or_key_unset", "TEE_ResetOperation", "op_reset"),
+                                source_panic_requirement.assess_source_panic),
+    "operation-clear-key": (_source_validator("GP131-TEE_SetOperationKey-clear_key", "TEE_SetOperationKey", "op_set_key"),
+                            clear_key_requirement.assess_clear_key),
+    "digest-accumulate": (_source_validator("GP131-TEE_DigestUpdate-accumulate", "TEE_DigestUpdate", "digest_update"),
+                          digest_accumulate_requirement.assess_digest_accumulate),
 }
 
 
@@ -915,6 +1058,65 @@ SCOPED_POSTCONDITIONS = {
         "repopulate": "repopulatable_with_different_material",
     },
     "populate-twice": {"terminal": "panics"},
+    "operation-null-noop": {"return": "returns_void", "state": "state_unchanged"},
+    "operation-same-key": {"return": "returns_error_security"},
+    "operation-copy-incompatible": {"terminal": "panics"},
+    "operation-copy-oversize": {"terminal": "panics"},
+    "close-null": {"return": "returns_void", "state": "state_unchanged"},
+    "generate-key": {"return": "returns_success"},
+    "operation-info-initial": {
+        "allocation_fields": "allocation_fields_reflected",
+        "operation_class": "operation_class_reported",
+        "key_size": "operation_key_size_reported",
+        "required_usage": "required_key_usage_reported",
+        "handle_state": "operation_handle_flags_reported",
+    },
+    "operation-copy-success": {"compatible_return": "returns_void",
+                               "public_state_projection": "operation_state_copied"},
+    "operation-copy-unkeyed": {"compatible_return": "returns_void",
+                               "public_state_projection": "operation_state_copied"},
+    "digest-short-buffer": {"return": "returns_error_short_buffer", "state": "digest_not_finalized"},
+    "digest-final-hash": {"return": "returns_success", "hash": "digest_hash_matches_input"},
+    "operation-reset-keyed": {"return": "returns_void",
+                              "initial_state": "operation_reset_to_initial",
+                              "key": "operation_key_preserved"},
+    "object-info-initial": {
+        "return": "returns_success",
+        "type": "object_type_reported",
+        "max_size": "max_object_size_reported",
+        "object_size": "object_size_reported",
+        "usage": "object_usage_reported",
+        "data_size": "transient_data_size_zero",
+        "data_position": "transient_data_position_zero",
+    },
+    "allocate-initial": {"return": "returns_success",
+                         "uninitialized": "transient_initially_uninitialized",
+                         "usage": "initial_usage_all_bits_set"},
+    "operation-info-multiple-short": {"return": "returns_error_short_buffer"},
+    "operation-info-multiple-full": {
+        "return": "returns_success",
+        "allocation_fields": "allocation_fields_reflected",
+        "operation_class": "operation_class_reported",
+        "digest_length": "digest_length_by_class",
+        "handle_state": "operation_handle_flags_reported",
+        "operation_state": "operation_state_reported",
+        "key_count": "operation_key_count_reported",
+        "key_info": "operation_key_information_reported",
+        "size": "operation_info_size_reported",
+    },
+    "populate-copy": {
+        "return": "returns_success",
+        "attributes": "initialized_with_supplied_attributes",
+        "buffers": "independent_of_caller_attribute_buffers",
+    },
+    "generate-key-repeated": {"terminal": "panics"},
+    "generate-key-oversized": {"terminal": "panics"},
+    "operation-reset-unkeyed": {"terminal": "panics"},
+    "operation-clear-key": {"return": "returns_success",
+                            "key": "operation_key_cleared",
+                            "state": "operation_initial_after_clear"},
+    "digest-accumulate": {"return": "returns_void",
+                          "accumulation": "message_prefix_accumulates_in_call_order"},
 }
 
 
@@ -941,28 +1143,28 @@ def validate_card_binding(goal: str, binding: dict, entry: dict,
         raise InputError(f"{goal}: objective binding registry entry is missing")
     if entry.get("status") != "partial_binding":
         raise InputError(f"{goal}: objective binding has unsupported status")
-    if goal == "object-independence":
+    if goal in {"object-independence", "copy-material-derived"}:
         if card is not None or entry.get("derived_id") != binding.get("source_case_id"):
-            raise InputError("object-independence: derived objective/card mismatch")
+            raise InputError(f"{goal}: derived objective/card mismatch")
         anchors = entry.get("anchor_card_ids")
         if anchors != binding.get("source_case_ids"):
-            raise InputError("object-independence: source anchors changed")
+            raise InputError(f"{goal}: source anchors changed")
         hashes = binding.get("source_semantic_hashes")
         if not isinstance(hashes, dict):
-            raise InputError("object-independence: source fingerprints missing")
+            raise InputError(f"{goal}: source fingerprints missing")
         if "anchor_card_ids" in binding and binding["anchor_card_ids"] != anchors:
-            raise InputError("object-independence: suite card anchors changed")
+            raise InputError(f"{goal}: suite card anchors changed")
         card_hashes = binding.get("anchor_card_hashes")
         if card_hashes is not None and (
                 not isinstance(card_hashes, dict) or set(card_hashes) != set(anchors)):
-            raise InputError("object-independence: malformed card-anchor fingerprints")
+            raise InputError(f"{goal}: malformed card-anchor fingerprints")
         for source_id in anchors:
             record = source_records.get(source_id)
             if (not isinstance(record, dict)
                     or record.get("legacy_semantic_sha256") != hashes.get(source_id)
                     or (card_hashes is not None
                         and record.get("card_semantic_sha256") != card_hashes.get(source_id))):
-                raise InputError(f"object-independence: source {source_id} changed")
+                raise InputError(f"{goal}: source {source_id} changed")
         return
     source_id = binding.get("source_case_id")
     if binding.get("card_id", source_id) != source_id:
@@ -991,7 +1193,10 @@ def validate_card_binding(goal: str, binding: dict, entry: dict,
     by_id = {clause["id"]: clause for clause in clauses}
     if len(by_id) != len(clauses):
         raise InputError(f"{goal}: duplicate postcondition clause id")
-    required = SCOPED_POSTCONDITIONS[goal]
+    required = ({"return": "returns_success", "usage": "usage_intersection"}
+                if goal == "copy-attributes" and source_id.endswith("-copy_attributes_and_usage")
+                else {"terminal": "panics"} if goal == "copy-attributes"
+                else SCOPED_POSTCONDITIONS[goal])
     supported = entry.get("supported_clause_ids")
     partial = entry.get("partial_clause_ids")
     unbound = entry.get("unbound_clause_ids")

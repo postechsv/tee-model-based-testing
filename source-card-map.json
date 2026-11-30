@@ -7615,7 +7615,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "740b2556e9a68c67c2380e9a637c17d53e731abc87cccef6660cf9262badde3d",
-      "card_semantic_sha256": "dce9639d9954ef45a1d1283ffd74adad2aa5fda212e8a33b9bf612160e86807d"
+      "card_semantic_sha256": "82bba63df7de5aec2ca6e5992e75403d6be74561276cc67a0eecbfe241a40b7c"
     },
     {
       "source_id": "GP131-TEE_GetObjectInfo1-persistent_information",
@@ -9352,7 +9352,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "d8c07dd19175ec1c3ca153d79ac4ff296478ddb05c9f0faf2820f8277195348b",
-      "card_semantic_sha256": "ddfab6bf782df0e64a9dec5f9344b5a50308500660f88cd22349a934560fb0a4"
+      "card_semantic_sha256": "6e2651387eb7adeecd0330b65d91d574276c9406c77dcd3bee7829fe24c1e8da"
     },
     {
       "source_id": "GP131-TEE_CloseObject-invalid_nonnull_handle",
@@ -9457,7 +9457,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "a51fdcae3536b2a369228857806dc24f5330de44ad2a6fab4d57a92859ef59ac",
-      "card_semantic_sha256": "a9fbcb623858a28a79331ab9b87ef4caf9e8a37e0122ba428c5abb501ade73d2"
+      "card_semantic_sha256": "026fd8804f9e09281757bd7801284ed571d0443ca38121f353f4f775deea976f"
     },
     {
       "source_id": "GP131-TEE_AllocateTransientObject-required_sizes_symmetric",
@@ -11089,7 +11089,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "cf8ea787493ed75bdcd2e76ff42e8ee249db940d19a42a3f3bd3b4f2e897512d",
-      "card_semantic_sha256": "10711ab4f570792e179da4ded7944cc59f26211c03de7822b73ee680da67ca5d"
+      "card_semantic_sha256": "c3c0b13fb8df465fabe372624857e8a804b9eec5cd78bcdae3add37ef8006b93"
     },
     {
       "source_id": "GP131-TEE_CopyObjectAttributes1-copy_independent_material",
@@ -11160,7 +11160,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "2d9f066e7ec9d837134eaad32013d8e877c10707e75cf3f14f977e9587c11fb5",
-      "card_semantic_sha256": "4a583b4a88c0f304be3a441efae56a072f5685e07609f46762f7d9c0030169f4"
+      "card_semantic_sha256": "dbb0c7c30a77e8784e40dee8823b01ab33ee4566e67df2e4db1d25aa2b1afa45"
     },
     {
       "source_id": "GP131-TEE_CopyObjectAttributes1-destination_initialized",
@@ -11194,7 +11194,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "bc20ea19ac7bb22ff3c60439851e3a2492890924284c98c586191cc31ede5391",
-      "card_semantic_sha256": "9638d17c3f0e94a7f81da12ffa48cf4e85ee5bfd2757b441854d0afaa3c4add4"
+      "card_semantic_sha256": "cbee1485c9804bd8bcbb366ac6fbee1ec330834b552edf7471c59987fb81fa59"
     },
     {
       "source_id": "GP131-TEE_CopyObjectAttributes1-incompatible_type",
@@ -11510,7 +11510,7 @@
         ]
       },
       "legacy_semantic_sha256": "70fd2c2ec2ee0e9554dc074c6dbacb44d1a2805c4a7417d8515ecb3a6b94f6dd",
-      "card_semantic_sha256": "39f788396e62a63ca374ead7ce5da1511196f2fe6f4717f27841af9166d25d63"
+      "card_semantic_sha256": "539c634cf390574c114287da09e455a8b92a6fe67f35f18cc1eeeffc1d04f381"
     },
     {
       "source_id": "GP131-TEE_GenerateKey-type_generation_simple_secret",
@@ -11951,7 +11951,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "d6d2b7be6bb24826f575ce5f41b9ffd3156fefc9600bf467d72d9888fed696fd",
-      "card_semantic_sha256": "7569d179f50cd87ef39488338813618258d071e5242724aefe9251e7b66bf3d8"
+      "card_semantic_sha256": "345ff19a5315249cf46751a54eb9bab88ae5a0ebdd5366bc9b10fcce11591e23"
     },
     {
       "source_id": "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize",
@@ -11987,7 +11987,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "1260cb20869b83a250f91f4d32a02660739f0b00b4e4481cd1c1530096cb87a2",
-      "card_semantic_sha256": "1944585f1fdfb206565b2e5abb1b26c8d2571cc9362a7a449fbd037c7ba88d73"
+      "card_semantic_sha256": "1174ce46ce0e7380e2ac712b6be41c9732803982aae7b99907afe370d006fcb1"
     },
     {
       "source_id": "GP131-TEE_GenerateKey-mandatory_generation_parameter_missing",
@@ -16717,7 +16717,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "c32e3324091040bc104cdbef47aaa45df813d675f344bee7db1f533a0661439c",
-      "card_semantic_sha256": "6287a6976629bbd3dd8f2db3d0ffcf288101cd8f45752dbd169e213353a0b647"
+      "card_semantic_sha256": "19924bedf2bc1090e11da8cbea707141b55dd1772edf5121ab6a894e2db68de4"
     },
     {
       "source_id": "GP131-TEE_FreeOperation-invalid_handle",
@@ -16818,7 +16818,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "12c207f9e4b0dfd6ff2c9b3a48d928d87b0750f8d597de3f677f45699e56dcfd",
-      "card_semantic_sha256": "c7ab0d467823c4747dc9549336be99ec96de77f77602f82297c2629d8a867e38"
+      "card_semantic_sha256": "d1cc491e63d160b5a309457048ff08e54abe64a01802d574f860a8d18b7b1093"
     },
     {
       "source_id": "GP131-TEE_GetOperationInfo-invalid_handle",
@@ -16921,7 +16921,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "2351b6553829bb9c550974b20fd89e255497b14dd1ac1c8fc79e63c30210af4e",
-      "card_semantic_sha256": "87965246a737a553b740969a097bdca72762e8c5a919827ff79164cb28331a3b"
+      "card_semantic_sha256": "e4dad1ab2a3622ff3a8012e2f1a802d044fcb12ee609a1cf3df58ac399b10802"
     },
     {
       "source_id": "GP131-TEE_GetOperationInfoMultiple-short_structure",
@@ -16955,7 +16955,7 @@
         ]
       },
       "legacy_semantic_sha256": "60a26bbc3c9267dddc6cb9bf7efb6cca821ec64a40e47deaef67830fdae7261e",
-      "card_semantic_sha256": "fef41f9f273589280adfa245da6d0bd9df86f970ed187c23c726b5e571eb19bd"
+      "card_semantic_sha256": "19cdcfed72f18a9a729d1ebb2dabfe6f0ca9d4b5190c5e4303e9accceb4a3ed3"
     },
     {
       "source_id": "GP131-TEE_GetOperationInfoMultiple-invalid_handle",
@@ -17053,7 +17053,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "2dde71f0da7c156ac3c13b4a5492f5bdad3b8f7ca481c7e6766aeca22af82b49",
-      "card_semantic_sha256": "12c041cf2c45baa23cb46015c4b3633a9a9826f1d7e5d64e140f8b329ea617d4"
+      "card_semantic_sha256": "756e101d3cd5cfca701f7d013d4a1ba5b4773ab4d3ce70c18eca1f9c317ce370"
     },
     {
       "source_id": "GP131-TEE_ResetOperation-invalid_or_key_unset",
@@ -17084,7 +17084,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "4992e9cdc4db73bfc3ce5d8228e74a99739ad7a39cfed1f5337fccc3776ce8a0",
-      "card_semantic_sha256": "ec1a35ace7e0ecc6910978df97f9243f201ba8c7feef3df060e8a048c31c6496"
+      "card_semantic_sha256": "6826b0803382a030564f3b2e0a940e645cb2f36620d7d18195b212feb95b6a07"
     },
     {
       "source_id": "GP131-TEE_ResetOperation-detected_failure",
@@ -17187,7 +17187,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "8156fa61da7db2c4a3ba78c778df591e20a5a99a8e63d84aaa5b160128f62fbe",
-      "card_semantic_sha256": "c86acc76bab724fb8215d6b2ba6cdf13b6b69a747d0ee1e5fc7ac9936dc3b5e8"
+      "card_semantic_sha256": "d6d2bd10f6083288c3ce7a376384873131fe1d7a871dde3c08dd0ec61646c77e"
     },
     {
       "source_id": "GP131-TEE_SetOperationKey-corrupt_key",
@@ -17624,7 +17624,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "2cafb8e2ad6776b3eda3e4d802f0ff9ae4da5f1793000ffa76ffa42f043e206d",
-      "card_semantic_sha256": "0456fd302b6f4be85e2a76e21462ed7afce5d2f16466b683e051cce9b2a4cece"
+      "card_semantic_sha256": "b846fdb6b18de12429c3787dc6361c3502b7ceb6c42f46f48441db7ab145a106"
     },
     {
       "source_id": "GP131-TEE_SetOperationKey2-invalid_pair",
@@ -17760,7 +17760,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "183013d2026e1678cda77536f292122046949baadccac80827a37cbb759ecf20",
-      "card_semantic_sha256": "006b533e4b57e8f480b316a8606c3bdb8e2e2a0b924faacd233f6b2cd63ce56b"
+      "card_semantic_sha256": "10b74cb28f9a15a5f8157785f315019730f2aabd1df350726b66809014bf0160"
     },
     {
       "source_id": "GP131-TEE_CopyOperation-incompatible_handles",
@@ -17791,7 +17791,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "2a05971f175e621c297d39acc14bd38eb578d9bd5d538b7866ef76ac32df466e",
-      "card_semantic_sha256": "db70c219b26a5ff966edbc97b71faa7d7630bcda5c9955037c1f06e2983228e7"
+      "card_semantic_sha256": "5809101b258dc7c869473833aa2d54486bb8a8633cf2f1096391f108546469fc"
     },
     {
       "source_id": "GP131-TEE_CopyOperation-detected_failure",
@@ -17958,7 +17958,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "d02c322b8e83c364c2c84d1818131f5a79eb8a489a5adf95fa4b1d4aa0d0daa3",
-      "card_semantic_sha256": "2909a28e9e980d3f69711fa775489a44a2a7de1084968836796d1783286acca3"
+      "card_semantic_sha256": "4f67f1ff045713667989da6d4f28f6c218286d71554787a9400e0f0bc7d56674"
     },
     {
       "source_id": "GP131-TEE_DigestUpdate-class_length_or_extracting",
@@ -18055,7 +18055,7 @@
         "notes": []
       },
       "legacy_semantic_sha256": "9897f753fcfed8b6b6bb8547bfdc2645ea64fd3eda320ad72a52f77e40f52a2e",
-      "card_semantic_sha256": "71188383e1452117f50411f29c69f9aeafd5c2079f72e4bca4d4d52438d07d6b"
+      "card_semantic_sha256": "5d94f0e82cc7fecb2d10b7b0e0290b1345678334e7c5a292137ee90a4a396243"
     },
     {
       "source_id": "GP131-TEE_DigestDoFinal-finish_extraction",
@@ -18125,7 +18125,7 @@
         ]
       },
       "legacy_semantic_sha256": "c471e6fc22f1bd285ea39cff2b70a568ede932c8c3a28e39dc446d87021ae535",
-      "card_semantic_sha256": "2c2f25db12fc553f053ebbb5cff034de17da5dbe284a6862040c7f874fd2c5d5"
+      "card_semantic_sha256": "1d7196fbc1115c51617465e47b32e590458b423863028efac4a97e2f987298cf"
     },
     {
       "source_id": "GP131-TEE_DigestDoFinal-class_length_or_extracting_input",

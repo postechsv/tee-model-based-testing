@@ -5,6 +5,28 @@ omod MBT-GP-OBJECTIVES is
   pr MBT-REQ-OBJECTIVE .
   pr MBT-TOY-TEST-POPULATE-LIFECYCLE .
   pr MBT-TOY-TEST-POPULATE-TWICE .
+  pr MBT-TOY-TEST-COPY-ATTRS .
+  pr MBT-TOY-TEST-OPERATION-NULL-NOOP .
+  pr MBT-TOY-TEST-OPERATION-SAME-KEY .
+  pr MBT-TOY-TEST-OPERATION-COPY-INCOMPATIBLE .
+  pr MBT-TOY-TEST-OPERATION-COPY-OVERSIZE .
+  pr MBT-TOY-TEST-OBJECT-ADDITIONAL .
+  pr MBT-TOY-TEST-OPERATION-INFO-INITIAL .
+  pr MBT-TOY-TEST-OPERATION-COPY-SUCCESS .
+  pr MBT-TOY-TEST-OPERATION-COPY-UNKEYED .
+  pr MBT-DIGEST-SHORT-GOAL .
+  pr MBT-DIGEST-FINAL-GOAL .
+  pr MBT-RESET-OP-KEYED-GOAL .
+  pr MBT-OBJECT-INFO-INITIAL-GOAL .
+  pr MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-SHORT .
+  pr MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-FULL .
+  pr MBT-POPULATE-COPY-GOAL .
+  pr MBT-COPY-MATERIAL-GOAL .
+  pr MBT-SOURCE-GENERATE-REPEATED-GOAL .
+  pr MBT-SOURCE-GENERATE-OVERSIZED-GOAL .
+  pr MBT-SOURCE-RESET-UNKEYED-GOAL .
+  pr MBT-CLEAR-KEY-GOAL .
+  pr MBT-DIGEST-ACCUMULATE-GOAL .
   op gpTarget : String String Nat Int Int -> Prop .
   op gpObjective : String String Nat Int Int -> Formula .
   vars GOAL ID : String .
@@ -118,8 +140,8 @@ omod MBT-GP-OBJECTIVES is
   eq gpTarget("null-noop", "GP131-TEE_ResetTransientObject-null_noop", 64, WATCH, ACTOR) = req(mbtNoopPre(WATCH, 64), mbtNoopCall(ResetTransientObject), mbtWatchInfoProbe(WATCH)) .
 
   --- Derived objective DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata; no direct GP requirement card.
-  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, part not yet verified.
-  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, part not yet verified.
+  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, Description.
+  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, Description.
   --- Anchor: GP131-TEE_RestrictObjectUsage1-usage_bit_old1_mask0; GP 1.3.1 section 5.5.2, p. 134, Description.
   --- Binding fixture: two independently allocated live AES-128 transient objects.
   --- Observed projection: normal actor return and six public fields of watched object.
@@ -134,8 +156,8 @@ omod MBT-GP-OBJECTIVES is
   eq gpTarget("object-independence", "DERIVED-GP131-TEE_RestrictObjectUsage1-other_object_metadata", 64, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 64), mbtIsolationCall(RestrictObjectUsage1, ACTOR), mbtWatchInfoProbe(WATCH)) .
 
   --- Derived objective DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata; no direct GP requirement card.
-  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, part not yet verified.
-  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, part not yet verified.
+  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, Description.
+  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, Description.
   --- Anchor: GP131-TEE_ResetTransientObject-reset_material_and_rights; GP 1.3.1 section 5.6.3, p. 143, part not yet verified.
   --- Binding fixture: two independently allocated live AES-128 transient objects.
   --- Observed projection: normal actor return and six public fields of watched object.
@@ -150,8 +172,8 @@ omod MBT-GP-OBJECTIVES is
   eq gpTarget("object-independence", "DERIVED-GP131-TEE_ResetTransientObject-other_object_metadata", 64, WATCH, ACTOR) = req(mbtIsolationPre(WATCH, 64), mbtIsolationCall(ResetTransientObject, ACTOR), mbtWatchInfoProbe(WATCH)) .
 
   --- Derived objective DERIVED-GP131-TEE_FreeTransientObject-other_object_metadata; no direct GP requirement card.
-  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, part not yet verified.
-  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, part not yet verified.
+  --- Anchor: GP131-TEE_AllocateTransientObject-allocate_initial_state; GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, Description.
+  --- Anchor: GP131-TEE_GetObjectInfo1-transient_information; GP 1.3.1 section 5.5.1, pp. 132, 133, Description.
   --- Anchor: GP131-TEE_FreeTransientObject-deallocate_transient; GP 1.3.1 section 5.6.2, p. 143, Description.
   --- Binding fixture: two independently allocated live AES-128 transient objects.
   --- Observed projection: normal actor return and six public fields of watched object.
@@ -185,4 +207,164 @@ omod MBT-GP-OBJECTIVES is
   --- Observed projection: TA terminal event.
   --- Outside binding: invalid object; persistent object; other attribute failures.
   eq gpTarget("populate-twice", "GP131-TEE_PopulateTransientObject-not_uninitialized_transient", 0, WATCH, ACTOR) = mbtPopulateTwiceTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 5.6.6, pp. 151, 152, Description; card GP131-TEE_CopyObjectAttributes1-copy_attributes_and_usage.
+  --- Binding fixture: initialized AES source and uninitialized compatible AES destination.
+  --- Observed projection: raw Copy response and public GetObjectInfo1 metadata.
+  --- Outside binding: copied secret attribute bytes; non-AES subtype compatibility; persistent source and storage faults.
+  eq gpTarget("copy-attributes", "GP131-TEE_CopyObjectAttributes1-copy_attributes_and_usage", 0, WATCH, ACTOR) = mbtCopyAttrsTarget("success", WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 5.6.6, pp. 151, 152, Panic Reasons; card GP131-TEE_CopyObjectAttributes1-source_uninitialized.
+  --- Binding fixture: uninitialized AES source and uninitialized AES destination.
+  --- Observed projection: raw Copy response and public GetObjectInfo1 metadata.
+  --- Outside binding: copied secret attribute bytes; non-AES subtype compatibility; persistent source and storage faults.
+  eq gpTarget("copy-attributes", "GP131-TEE_CopyObjectAttributes1-source_uninitialized", 0, WATCH, ACTOR) = mbtCopyAttrsTarget("source_uninitialized", WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 5.6.6, pp. 151, 152, Panic Reasons; card GP131-TEE_CopyObjectAttributes1-destination_initialized.
+  --- Binding fixture: initialized AES source and initialized AES destination.
+  --- Observed projection: raw Copy response and public GetObjectInfo1 metadata.
+  --- Outside binding: copied secret attribute bytes; non-AES subtype compatibility; persistent source and storage faults.
+  eq gpTarget("copy-attributes", "GP131-TEE_CopyObjectAttributes1-destination_initialized", 0, WATCH, ACTOR) = mbtCopyAttrsTarget("destination_initialized", WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 6.2.2, p. 189, Description; card GP131-TEE_FreeOperation-null_noop.
+  --- Binding fixture: one live AES operation and an explicitly NULL operation handle.
+  --- Observed projection: void return and defined public GetOperationInfo fields before/after; unset AES-CBC keySize excluded.
+  --- Outside binding: unobserved global or private resource state; unset AES-CBC single-key GetOperationInfo.keySize is unspecified.
+  eq gpTarget("operation-null-noop", "GP131-TEE_FreeOperation-null_noop", 0, WATCH, ACTOR) = mbtOperationNullTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.7, pp. 198, 199, Return Code; card GP131-TEE_SetOperationKey2-same_object.
+  --- Binding fixture: AES-XTS-256 operation and initialized AES-128 object used for both keys.
+  --- Observed projection: SetOperationKey2 raw return code.
+  --- Outside binding: distinct keys with equal material; SM2_KEP; pre-v1.2 backward-compatible TAs.
+  eq gpTarget("operation-same-key", "GP131-TEE_SetOperationKey2-same_object", 0, WATCH, ACTOR) = mbtSameKeyTarget(WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 6.2.8, p. 200, Panic Reasons; card GP131-TEE_CopyOperation-incompatible_handles.
+  --- Binding fixture: AES-CBC operations with opposite modes.
+  --- Observed projection: CopyOperation raw TA terminal event.
+  --- Outside binding: other incompatible algorithms or types; hardware failure.
+  eq gpTarget("operation-copy-incompatible", "GP131-TEE_CopyOperation-incompatible_handles", 0, WATCH, ACTOR) = mbtCopyIncompatibleTarget(WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 6.2.8, p. 200, Panic Reasons; card GP131-TEE_CopyOperation-incompatible_handles.
+  --- Binding fixture: AES-CBC source with 256-bit key and 128-bit destination capacity.
+  --- Observed projection: CopyOperation raw TA terminal event.
+  --- Outside binding: other incompatible algorithms or types; hardware failure.
+  eq gpTarget("operation-copy-oversize", "GP131-TEE_CopyOperation-incompatible_handles", 0, WATCH, ACTOR) = mbtCopyOversizeTarget(WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 5.5.5, p. 138, Parameters; card GP131-TEE_CloseObject-null_noop.
+  --- Binding fixture: one live AES-128 object and explicit TEE_HANDLE_NULL close.
+  --- Observed projection: void response and six public GetObjectInfo1 fields before/after.
+  --- Outside binding: unobserved global/storage or secret state.
+  eq gpTarget("close-null", "GP131-TEE_CloseObject-null_noop", 0, WATCH, ACTOR) = mbtCloseNullTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 5.6.7, pp. 153, 154, 155, 156, Description; card GP131-TEE_GenerateKey-random_material_initializes.
+  --- Binding fixture: fresh AES-128 transient object, keySize=128 and no generation parameters.
+  --- Observed projection: TEE_GenerateKey return code.
+  --- Outside binding: random key bytes; post-generation object size or initialization, which remains symbolic in the model.
+  eq gpTarget("generate-key", "GP131-TEE_GenerateKey-random_material_initializes", 0, WATCH, ACTOR) = mbtGenerateKeyTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.3, pp. 190, 191, Description; card GP131-TEE_GetOperationInfo-describe.
+  --- Binding fixture: fresh unkeyed AES-CBC or AES-XTS operations.
+  --- Observed projection: GP-defined public GetOperationInfo fields: AES-XTS multi-key keySize=0, allocation/mode/class/usage/flags; omit undefined cipher digestLength and unset AES-CBC single-key keySize.
+  --- Outside binding: keyed or initialized states; non-AES algorithms; unset AES-CBC single-key GetOperationInfo.keySize is unspecified.
+  eq gpTarget("operation-info-initial", "GP131-TEE_GetOperationInfo-describe", 0, WATCH, ACTOR) = mbtOperationInfoInitialTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.8, p. 200, Description; card GP131-TEE_CopyOperation-copy_state_and_keys.
+  --- Binding fixture: compatible AES-CBC operations with initialized 128-bit source key and normal cryptographic hardware.
+  --- Observed projection: void copy response and seven defined GetOperationInfo metadata fields.
+  --- Outside binding: exact secret key bytes; private cryptographic internal state; hardware failure.
+  eq gpTarget("operation-copy-success", "GP131-TEE_CopyOperation-copy_state_and_keys", 0, WATCH, ACTOR) = mbtCopySuccessTarget(WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 6.3.2, p. 204, Return Code; card GP131-TEE_DigestDoFinal-short_nonxof.
+  --- Binding fixture: SHA-256 digest, known bytes, short capacity followed by sufficient same-handle retry.
+  --- Observed projection: SHORT_BUFFER code, required length and retry result.
+  --- Outside binding: other non-XOF digests; private internal state.
+  eq gpTarget("digest-short-buffer", "GP131-TEE_DigestDoFinal-short_nonxof", 0, WATCH, ACTOR) = mbtDigestShortBufferTarget .
+
+  --- Source: GP 1.3.1 section 6.3.2, p. 204, Description; card GP131-TEE_DigestDoFinal-final_hash.
+  --- Binding fixture: SHA-256 digest, known bytes and sufficient output capacity.
+  --- Observed projection: SUCCESS and output hash bytes compared with independent SHA-256.
+  --- Outside binding: reset to initial state after successful final; other digest algorithms.
+  eq gpTarget("digest-final-hash", "GP131-TEE_DigestDoFinal-final_hash", 0, WATCH, ACTOR) = mbtDigestFinalHashTarget .
+
+  --- Source: GP 1.3.1 section 6.2.5, p. 194, Description; card GP131-TEE_ResetOperation-reset_preserves_keys.
+  --- Binding fixture: keyed AES-CBC operation with public info before and after reset.
+  --- Observed projection: void reset and seven public metadata fields.
+  --- Outside binding: secret key byte identity; private cipher state.
+  eq gpTarget("operation-reset-keyed", "GP131-TEE_ResetOperation-reset_preserves_keys", 0, WATCH, ACTOR) = mbtResetOpKeyedTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.8, p. 200, Description; card GP131-TEE_CopyOperation-copy_state_and_keys.
+  --- Binding fixture: compatible AES-CBC source/destination operations, both fresh and unkeyed; normal cryptographic hardware.
+  --- Observed projection: void CopyOperation response and GP-defined public GetOperationInfo fields, excluding unset AES-CBC single-key keySize.
+  --- Outside binding: key material copy; clearing a previously keyed destination; active/extracting state; hardware failure; unset AES-CBC single-key GetOperationInfo.keySize is unspecified.
+  eq gpTarget("operation-copy-unkeyed", "GP131-TEE_CopyOperation-copy_state_and_keys", 0, WATCH, ACTOR) = mbtCopyUnkeyedTarget(WATCH, ACTOR) .
+
+  --- Source: GP 1.3.1 section 5.5.1, pp. 132, 133, Description; card GP131-TEE_GetObjectInfo1-transient_information.
+  --- Binding fixture: fresh uninitialized AES transient object at 128, 192 or 256 bits.
+  --- Observed projection: GetObjectInfo1 return plus six public metadata fields and low seven usage bits.
+  --- Outside binding: handleFlags are not captured by current executor; high and reserved usage bits; initialized and persistent objects.
+  eq gpTarget("object-info-initial", "GP131-TEE_GetObjectInfo1-transient_information", 0, WATCH, ACTOR) = mbtObjectInfoInitialTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 5.6.1, pp. 139, 140, 141, 142, Description; card GP131-TEE_AllocateTransientObject-allocate_initial_state.
+  --- Binding fixture: AES transient allocation at 128, 192 or 256 bits followed by public Info.
+  --- Observed projection: allocation success, objectSize zero and low seven initial usage bits.
+  --- Outside binding: unobserved global resource state; high and reserved usage bits; other key types and allocation failures.
+  eq gpTarget("allocate-initial", "GP131-TEE_AllocateTransientObject-allocate_initial_state", 0, WATCH, ACTOR) = mbtObjectInfoInitialTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.4, pp. 192, 193, Return Code; card GP131-TEE_GetOperationInfoMultiple-short_structure.
+  --- Binding fixture: fresh live AES-CBC one-key or AES-XTS two-key operation, operationInfo buffer capacity 0 or 32 with valid pointer.
+  --- Observed projection: TEE_ERROR_SHORT_BUFFER plus required operationSize (40 or 48 bytes) from GP §3.4.4 [outbuf] and §6.1.3 structure layout.
+  --- Outside binding: buffer contents on SHORT_BUFFER; allocation failure; other operation classes and key counts.
+  eq gpTarget("operation-info-multiple-short", "GP131-TEE_GetOperationInfoMultiple-short_structure", 0, WATCH, ACTOR) = mbtOperationInfoMultipleShortTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.4, pp. 192, 193, Description; card GP131-TEE_GetOperationInfoMultiple-describe_all_keys.
+  --- Binding fixture: fresh unkeyed AES-CBC one-key or AES-XTS two-key operation with exact 40/48-byte output capacity.
+  --- Observed projection: TEE_SUCCESS, full defined public structure, and required byte length from GP §3.4.4 and §6.1.3.
+  --- Outside binding: other operation classes; keyed, active, or extracting states; trailing output capacity canary.
+  eq gpTarget("operation-info-multiple-full", "GP131-TEE_GetOperationInfoMultiple-describe_all_keys", 0, WATCH, ACTOR) = mbtOperationInfoMultipleFullTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 5.6.4, pp. 144, 145, 146, 147, 148, Description; card GP131-TEE_PopulateTransientObject-populate_copies_material.
+  --- Binding fixture: AES-128 transient object populated with explicit SECRET_VALUE bytes; caller attribute array and source buffer overwritten then freed after return.
+  --- Observed projection: Populate TEE_SUCCESS, confirmed tester action, later GetObjectBufferAttribute success, original 16-byte length and exact bytes.
+  --- Outside binding: other object types; other attributes; persistent objects; separate overwrite-only and free-only partitions.
+  eq gpTarget("populate-copy", "GP131-TEE_PopulateTransientObject-populate_copies_material", 0, WATCH, ACTOR) = mbtPopulateCopyTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 5.6.7, pp. 153, 154, 155, 156, Panic Reasons; card GP131-TEE_GenerateKey-not_uninitialized_transient.
+  --- Binding fixture: AES-128 object after one successful GenerateKey; second GenerateKey on the same handle.
+  --- Observed projection: TA terminal Panic after an observed successful first generation.
+  --- Outside binding: invalid, persistent and other initialized object types; post-Panic state and generated key bytes.
+  eq gpTarget("generate-key-repeated", "GP131-TEE_GenerateKey-not_uninitialized_transient", 0, WATCH, ACTOR) = mbtGenerateRepeatedTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 5.6.7, pp. 153, 154, 155, 156, Panic Reasons; card GP131-TEE_GenerateKey-unsupported_or_excessive_keysize.
+  --- Binding fixture: fresh uninitialized AES-128 object, keySize=256 above allocated maximum.
+  --- Observed projection: TA terminal Panic after successful allocation.
+  --- Outside binding: unsupported-but-within-max key sizes; variable-size key types requiring keySize=0; post-Panic state.
+  eq gpTarget("generate-key-oversized", "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize", 0, WATCH, ACTOR) = mbtGenerateOversizedTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.5, p. 194, Panic Reasons; card GP131-TEE_ResetOperation-invalid_or_key_unset.
+  --- Binding fixture: fresh unkeyed AES-CBC-128 operation.
+  --- Observed projection: TA terminal Panic after successful AllocateOperation.
+  --- Outside binding: invalid operation handles; other unkeyed algorithms and modes; post-Panic state.
+  eq gpTarget("operation-reset-unkeyed", "GP131-TEE_ResetOperation-invalid_or_key_unset", 0, WATCH, ACTOR) = mbtResetUnkeyedTarget(WATCH) .
+
+  --- Derived objective DERIVED-GP131-TEE_CopyObjectAttributes1-material_after_source_free; no direct GP requirement card.
+  --- Anchor: GP131-TEE_CopyObjectAttributes1-copy_independent_material; GP 1.3.1 section 5.6.6, pp. 151, 152, part not yet verified.
+  --- Anchor: GP131-TEE_PopulateTransientObject-populate_copies_material; GP 1.3.1 section 5.6.4, pp. 144, 145, 146, 147, 148, Description.
+  --- Binding fixture: initialized AES-128 source copied into uninitialized AES-128 destination, then source freed.
+  --- Observed projection: Copy SUCCESS and destination GetObjectBufferAttribute exact original 16-byte SECRET_VALUE after source free.
+  --- Outside binding: full unstructured CopyObjectAttributes1 material card; other object types; persistent source; other source mutations.
+  eq gpTarget("copy-material-derived", "DERIVED-GP131-TEE_CopyObjectAttributes1-material_after_source_free", 0, WATCH, ACTOR) = mbtCopyMaterialTarget(ACTOR, WATCH) .
+
+  --- Source: GP 1.3.1 section 6.2.6, pp. 195, 196, 197, Description; card GP131-TEE_SetOperationKey-clear_key.
+  --- Binding fixture: AES-CBC-128 encrypt operation with a populated AES-128 transient key, initially keyed, then SetOperationKey(NULL).
+  --- Observed projection: SetKey return and before/after GetOperationInfoMultiple KEY_SET, operationState and keyInformation[0].keySize 128→0.
+  --- Outside binding: NULL clear when no prior key; private-memory zeroization of old key bytes; other algorithms, modes, sizes, persistent objects; follow-up ResetOperation Panic as an independent supplementary control; legacy GetOperationInfo unset single-key keySize is unspecified by GP §6.2.3.
+  --- binding observation probe: 0.
+  eq gpTarget("operation-clear-key", "GP131-TEE_SetOperationKey-clear_key", 0, WATCH, ACTOR) = mbtCKTarget(ACTOR, WATCH) .
+
+  --- Source: GP 1.3.1 section 6.3.1, p. 203, Description; card GP131-TEE_DigestUpdate-accumulate.
+  --- Binding fixture: SHA-256 operation; two consecutive non-block-aligned chunks ab and cd, each within the 64-byte caller limit.
+  --- Observed projection: two void DigestUpdate responses and concrete SHA-256(abcd) from public DoFinal output.
+  --- Outside binding: active operationState projection; chunk partition equivalence; empty update; other digest algorithms and long messages; algorithm maximum-length boundary; extracting state and hardware failures.
+  --- binding observation probe: 0.
+  eq gpTarget("digest-accumulate", "GP131-TEE_DigestUpdate-accumulate", 0, WATCH, ACTOR) = mbtDigestAccumTarget(WATCH) .
 endom

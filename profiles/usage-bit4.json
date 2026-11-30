@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "max_api_calls": 5,
+  "max_cases": 1,
+  "binding_policy": {
+    "default": "require-bound",
+    "handle": "require-bound"
+  },
+  "environment": {
+    "storage_status": [
+      "normal"
+    ]
+  },
+  "candidates": [
+    {
+      "api": "TEE_AllocateTransientObject",
+      "args": {
+        "objectType": "TEE_TYPE_AES",
+        "maxObjectSize": 128
+      },
+      "bind": {
+        "object": "h"
+      }
+    },
+    {
+      "api": "TEE_GetObjectInfo1",
+      "args": {
+        "object": {
+          "ref": "h"
+        }
+      }
+    },
+    {
+      "api": "TEE_RestrictObjectUsage1",
+      "args": {
+        "object": {
+          "ref": "h"
+        },
+        "objectUsage": 123
+      }
+    },
+    {
+      "api": "TEE_RestrictObjectUsage1",
+      "args": {
+        "object": {
+          "ref": "h"
+        },
+        "objectUsage": 127
+      }
+    }
+  ]
+}

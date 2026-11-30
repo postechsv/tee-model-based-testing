@@ -25,8 +25,9 @@ HANDLE_SLOTS = 16
 AES_TYPE = 0xA0000010
 KNOWN_USAGE_MASK = 0x7F
 OPERATION_HANDLE_MASK = 0x001E0000
-ALGORITHMS = {0x10000110: "algAesCbcNopad", 0x10000410: "algAesXts"}
-MODES = {0: "modeEncrypt", 1: "modeDecrypt"}
+ALGORITHMS = {0x10000110: "algAesCbcNopad", 0x10000410: "algAesXts",
+              0x50000004: "algSha256"}
+MODES = {0: "modeEncrypt", 1: "modeDecrypt", 5: "modeDigest"}
 OPERATION_STATES = {0: "initial", 1: "active", 2: "extract"}
 OP_INFO_CAPACITY_MAX = 256
 USAGE_ATOMS = (
@@ -74,10 +75,8 @@ def operation_info_capacity_slots(capacity: Any) -> int:
 
 
 def operation_info_output_bytes(count: Any) -> int:
-    """Concretize the model's required keyInformation count, never a SUT value."""
+    """Concretize the model's required 0..2 keyInformation entries."""
     count = natural(count, "operation.numberOfKeys", 2)
-    if count == 0:
-        raise ModelError("zero-key operation is outside this capacity abstraction")
     return OP_INFO_HEADER_BYTES + count * OP_INFO_KEY_BYTES
 
 
@@ -87,7 +86,7 @@ def operation_info_returned_slots(size: Any) -> int | None:
     if size < OP_INFO_HEADER_BYTES or (size - OP_INFO_HEADER_BYTES) % OP_INFO_KEY_BYTES:
         return None
     count = (size - OP_INFO_HEADER_BYTES) // OP_INFO_KEY_BYTES
-    return count if 1 <= count <= 2 else None
+    return count if 0 <= count <= 2 else None
 
 
 def natural(value: Any, name: str, maximum: int = 0xFFFFFFFF) -> int:
@@ -101,6 +100,19 @@ def aes_key_hex(value: Any) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]+", value) or len(value) not in (32, 48, 64):
         raise ModelError("AES SECRET_VALUE must be 16, 24 or 32 explicitly supplied hex bytes")
     return bytes.fromhex(value).hex()
+
+
+def digest_data_hex(value: Any) -> str:
+    """Encode at most 64 exact input bytes; an empty chunk is representable."""
+    if (not isinstance(value, str) or len(value) > 128 or len(value) % 2 or
+            not re.fullmatch(r"[0-9a-fA-F]*", value)):
+        raise ModelError("digest chunk must be 0..64 explicit hex bytes")
+    return bytes.fromhex(value).hex()
+
+
+def digest_data_term(value: Any) -> str:
+    data = bytes.fromhex(digest_data_hex(value))
+    return " ".join(f"data({byte})" for byte in data) if data else "nil"
 
 
 def handle_slot(value: Any, name: str) -> int:
@@ -121,12 +133,18 @@ def step_term(step: dict[str, Any]) -> str:
     handle_slot(slot, "handle slot")
     if "operation_size" in step and op != "op_info_multiple":
         raise ModelError("operation_size belongs only to GetOperationInfoMultiple")
+    if "data_hex" in step and op not in ("digest_update", "digest_final"):
+        raise ModelError("data_hex belongs only to DigestUpdate/DoFinal")
+    if "hash_capacity" in step and op != "digest_final":
+        raise ModelError("hash_capacity belongs only to DigestDoFinal")
+    if "source_action" in step and (op != "populate" or step["source_action"] != "overwrite_release"):
+        raise ModelError("source_action is only the Populate tester action overwrite_release")
     outputs = []
     result_slot = step.get("result_slot", -1)
     if type(result_slot) is not int or not -1 <= result_slot < HANDLE_SLOTS:
         raise ModelError("invalid result binding slot")
     if result_slot >= 0:
-        if op not in ("alloc", "info", "restrict", "populate", "copy_attrs", "op_alloc", "op_set_key", "op_set_key2", "op_info_multiple"):
+        if op not in ("alloc", "info", "restrict", "populate", "copy_attrs", "generate_key", "op_alloc", "op_set_key", "op_set_key2", "op_info_multiple", "digest_final"):
             raise ModelError("void API has no result to bind")
         outputs.append(f'mbtOut("result", {result_slot})')
     if op == "alloc":
@@ -145,21 +163,26 @@ def step_term(step: dict[str, Any]) -> str:
             raise ModelError("operation allocation needs an output slot")
         algorithm, mode = step.get("algorithm"), step.get("mode")
         if type(algorithm) is not int or algorithm not in ALGORITHMS:
-            raise ModelError("operation algorithm must be AES-CBC-NOPAD or AES-XTS")
+            raise ModelError("operation algorithm must be AES-CBC-NOPAD, AES-XTS or SHA-256")
         if type(mode) is not int or mode not in MODES:
-            raise ModelError("operation mode must be ENCRYPT or DECRYPT")
+            raise ModelError("operation mode must be ENCRYPT, DECRYPT or DIGEST")
         bits = natural(step.get("bits"), "maxKeySize")
-        if bits not in (128, 192, 256):
-            raise ModelError("operation maxKeySize must be 128, 192 or 256 bits")
+        if algorithm == 0x50000004:
+            if mode != 5 or bits != 0:
+                raise ModelError("SHA-256 digest requires mode DIGEST and maxKeySize 0")
+        elif mode not in (0, 1) or bits not in (128, 192, 256):
+            raise ModelError("AES cipher requires mode ENCRYPT/DECRYPT and 128, 192 or 256 bits")
         api = "allocOperation"
         args = [f'mbtArg("algorithm", mbtAlgorithm({ALGORITHMS[algorithm]}))',
                 f'mbtArg("mode", mbtMode({MODES[mode]}))',
                 f'mbtArg("maxKeySize", mbtNat({bits}))']
         outputs.append(f'mbtOut("operation", {slot})')
-    elif op in ("op_set_key", "op_set_key2", "op_info", "op_info_multiple", "op_copy", "op_free"):
+    elif op in ("op_set_key", "op_set_key2", "op_info", "op_info_multiple", "op_copy", "op_free", "op_reset", "digest_update", "digest_final"):
         api = {"op_set_key": "SetOperationKey", "op_set_key2": "SetOperationKey2",
                "op_info": "GetOperationInfo", "op_info_multiple": "GetOperationInfoMultiple",
-               "op_copy": "CopyOperation", "op_free": "FreeOperation"}[op]
+               "op_copy": "CopyOperation", "op_free": "FreeOperation",
+               "op_reset": "resetOperation", "digest_update": "DigestUpdate",
+               "digest_final": "DigestDoFinal"}[op]
         args = [f'mbtArg("{"dstOperation" if op == "op_copy" else "operation"}", mbtRef({slot}))']
         if op == "op_info_multiple" and "operation_size" in step:
             slots = operation_info_capacity_slots(step["operation_size"])
@@ -169,15 +192,21 @@ def step_term(step: dict[str, Any]) -> str:
                                  "op_copy": (("src_slot", "srcOperation"),)}.get(op, ()):
             ref = handle_slot(step.get(field), field)
             args.append(f'mbtArg("{parameter}", mbtRef({ref}))')
+        if op in ("digest_update", "digest_final"):
+            args.append(f'mbtArg("chunk", mbtData({digest_data_term(step.get("data_hex"))}))')
+        if op == "digest_final":
+            capacity = natural(step.get("hash_capacity"), "hashLen", 64)
+            args.append(f'mbtArg("hashLen", mbtNat({capacity}))')
     elif op == "copy_attrs":
         api = "copyObjAttrs1"
         src_slot = handle_slot(step.get("src_slot"), "src_slot")
         args = [f'mbtArg("destObject", mbtRef({slot}))',
                 f'mbtArg("srcObject", mbtRef({src_slot}))']
-    elif op in ("info", "restrict", "reset", "free", "populate"):
+    elif op in ("info", "restrict", "reset", "free", "populate", "close_object", "generate_key", "get_attr"):
         api = {"info": "GetObjectInfo1", "restrict": "RestrictObjectUsage1",
                "reset": "ResetTransientObject", "free": "FreeTransientObject",
-               "populate": "PopulateTransientObject"}[op]
+               "populate": "PopulateTransientObject", "close_object": "CloseObject",
+               "generate_key": "GenerateKey", "get_attr": "GetObjectBufferAttribute"}[op]
         args = [f'mbtArg("object", mbtRef({slot}))']
         if op == "populate":
             key = bytes.fromhex(aes_key_hex(step.get("key_hex")))
@@ -186,6 +215,18 @@ def step_term(step: dict[str, Any]) -> str:
             # no hash, truncation or key bytes enter the model's core syntax.
             args.append('mbtArg("attrs", mbtAttributes(attr(secretValue, '
                         f'sizedAttrVal({8 * len(key)}, {int.from_bytes(key, "big")}))))')
+            if step.get("source_action") == "overwrite_release":
+                # Tester-side action occurs after the GP call. The GP call
+                # adapter deliberately ignores this named driver annotation.
+                args.append('mbtArg("testerSourceAction", mbtNat(1))')
+        if op == "get_attr":
+            if step.get("attribute_id") != 0xC0000000:
+                raise ModelError("toy GetObjectBufferAttribute supports TEE_ATTR_SECRET_VALUE")
+            args.append('mbtArg("attributeID", mbtNat(3221225472))')
+        if op == "generate_key":
+            bits = natural(step.get("bits"), "keySize")
+            args.append(f'mbtArg("keySize", mbtNat({bits}))')
+            args.append('mbtArg("params", mbtAttributes((empty).Set{CryptoAttribute}))')
         if op == "restrict":
             if "usage_ref" in step:
                 ref = natural(step["usage_ref"], "usage_ref", HANDLE_SLOTS - 1)
@@ -326,9 +367,14 @@ def operation_symbols(algorithm: Any, opclass: Any, mode: Any) -> tuple[int, int
     """Serialize supported symbolic identifiers, without predicting API state."""
     reverse_algorithm = {symbol: number for number, symbol in ALGORITHMS.items()}
     reverse_mode = {symbol: number for number, symbol in MODES.items()}
-    if algorithm not in reverse_algorithm or opclass != "clsCipher" or mode not in reverse_mode:
-        raise ModelError("operation info is outside the declared AES cipher domain")
-    return reverse_algorithm[algorithm], 1, reverse_mode[mode]
+    if algorithm not in reverse_algorithm or mode not in reverse_mode:
+        raise ModelError("operation info is outside the declared algorithm domain")
+    number = reverse_algorithm[algorithm]
+    if number == 0x50000004 and opclass == "clsDigest" and mode == "modeDigest":
+        return number, 5, 5
+    if number in (0x10000110, 0x10000410) and opclass == "clsCipher" and mode in ("modeEncrypt", "modeDecrypt"):
+        return number, 1, reverse_mode[mode]
+    raise ModelError("operation class/mode is incompatible with the declared algorithm")
 
 
 def operation_key_list(term: Any) -> list[dict[str, int]]:
@@ -362,6 +408,21 @@ def serialize_observation(step: dict[str, Any], observation: Any) -> dict[str, A
         out["api_result"] = RETURN_CODES["errorShortBuffer"]
         out["outputs"] = {"operationSize": operation_info_output_bytes(count)}
         return out
+    if constructor == "mbtDigestFinal" and len(fields) == 2 and step["op"] == "digest_final":
+        code, length = fields
+        out["api_result"] = result_code(code)
+        if out["api_result"] not in (0, RETURN_CODES["errorShortBuffer"]):
+            raise ModelError("digest length is defined only on success or SHORT_BUFFER")
+        out["outputs"] = {"hashLen": natural(length, "digest.hashLen")}
+        return out
+    if constructor == "mbtAttributeMaterial" and len(fields) == 3 and step["op"] == "get_attr":
+        code, bits, material = fields
+        if result_code(code) != 0 or bits not in (128, 192, 256):
+            raise ModelError("supported attribute material requires successful AES-128/192/256 retrieval")
+        value = natural(material, "attribute material", (1 << bits) - 1)
+        out["api_result"] = 0
+        out["outputs"] = {"attributeHex": value.to_bytes(bits // 8, "big").hex()}
+        return out
     if constructor == "mbtReturned" and len(fields) == 1:
         out["api_result"] = result_code(fields[0])
         if step["op"] == "info" and out["api_result"] == 0:
@@ -370,6 +431,8 @@ def serialize_observation(step: dict[str, Any], observation: Any) -> dict[str, A
             raise ModelError("successful operation info observation is missing its metadata")
         if step["op"] == "op_info_multiple" and out["api_result"] == RETURN_CODES["errorShortBuffer"]:
             raise ModelError("SHORT_BUFFER observation is missing required operationSize")
+        if step["op"] == "digest_final" and out["api_result"] in (0, RETURN_CODES["errorShortBuffer"]):
+            raise ModelError("DigestDoFinal observation is missing hashLen")
         return out
     if constructor == "mbtInfoReturned" and len(fields) == 7 and step["op"] == "info":
         code, type_name, object_size, max_size, usage, data_size, data_position = fields
@@ -629,6 +692,14 @@ def observation_term(observation: dict[str, Any]) -> str:
     if observation.get("outcome") != "return":
         raise ModelError("only return/panic observations can be serialized")
     symbol = _result_symbol(observation.get("api_result"))
+    if observation.get("op") == "get_attr" and observation.get("api_result") == 0:
+        value = observation.get("outputs", {}).get("attributeHex")
+        key = bytes.fromhex(aes_key_hex(value))
+        return f"mbtAttributeMaterial({symbol}, {len(key) * 8}, {int.from_bytes(key, 'big')})"
+    if observation.get("op") == "digest_final" and observation.get("api_result") in (0, RETURN_CODES["errorShortBuffer"]):
+        length = natural(observation.get("outputs", {}).get("hashLen"),
+                         "actual.hashLen")
+        return f"mbtDigestFinal({symbol}, {length})"
     if (observation.get("op") == "op_info_multiple"
             and observation.get("api_result") == RETURN_CODES["errorShortBuffer"]):
         size = natural(observation.get("outputs", {}).get("operationSize"),
@@ -654,15 +725,24 @@ def observation_term(observation: dict[str, Any]) -> str:
             return f"mbtReturned({symbol})"
         output = observation.get("outputs", {})
         algorithm, opclass, mode = output.get("algorithm"), output.get("operationClass"), output.get("mode")
-        if (type(algorithm) is not int or algorithm not in ALGORITHMS or opclass != 1
+        if (type(algorithm) is not int or algorithm not in ALGORITHMS
                 or type(opclass) is not int or type(mode) is not int or mode not in MODES):
             raise ModelError("actual operation identifiers are not encodable")
+        if ((algorithm == 0x50000004 and (opclass != 5 or mode != 5)) or
+                (algorithm != 0x50000004 and (opclass != 1 or mode not in (0, 1)))):
+            raise ModelError("actual operation class/mode is incompatible with algorithm")
         digest = natural(output.get("digestLength"), "actual.digestLength")
         maximum = natural(output.get("maxKeySize"), "actual.maxKeySize")
         flags = natural(output.get("handleState"), "actual.handleState") & OPERATION_HANDLE_MASK
-        prefix = f"{symbol}, {ALGORITHMS[algorithm]}, clsCipher, {MODES[mode]}, {digest}, {maximum}"
+        opclass_symbol = "clsDigest" if opclass == 5 else "clsCipher"
+        prefix = f"{symbol}, {ALGORITHMS[algorithm]}, {opclass_symbol}, {MODES[mode]}, {digest}, {maximum}"
         if not multiple:
-            size = natural(output.get("keySize"), "actual.keySize")
+            # The normalized public projection omits the unspecified
+            # unkeyed single-key cipher size. Use the model's empty-key
+            # representative only to encode a membership query.
+            unkeyed_cbc = algorithm == 0x10000110 and not flags & 0x00040000
+            size = natural(output.get("keySize", 0 if unkeyed_cbc else None),
+                           "actual.keySize")
             usage = natural(output.get("requiredKeyUsage"), "actual.requiredKeyUsage") & KNOWN_USAGE_MASK
             return f"mbtOperationInfo({prefix}, {size}, {usage}, {flags})"
         state = output.get("operationState")

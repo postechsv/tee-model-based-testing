@@ -1,0 +1,85 @@
+--- GP 1.3.1 section 6.3.1, p.203: ordered DigestUpdate accumulation.
+--- The target selects a four-call SHA-256 fixture. The independent GP
+--- checker assesses void Update returns and accumulated real hash bytes.
+--- In particular, this LTL formula does not assert the resulting digest.
+
+omod MBT-DIGEST-ACCUMULATE-GOAL is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- The generated Profile module binds every candidate code to a call.
+  op mbtDigestAccumInput : Nat -> MbtStep .
+  op mbtDAReverse : MbtCodes -> MbtCodes .
+  op mbtDAOutputSlot : String MbtOutputs -> Int .
+  op mbtDAAlloc : MbtStep Int -> Bool .
+  op mbtDAUpdate : MbtStep Int MbtValue -> Bool .
+  op mbtDAFinal : MbtStep Int -> Bool .
+  op mbtDAPattern : MbtCodes Int -> Bool .
+  op mbtDigestAccumTarget : Int -> Prop [ctor] .
+  op reachDigestAccum : Int -> Formula .
+
+  vars CODE ALLOC HEAD TAIL FINAL : Nat .
+  vars WATCH SLOT : Int .
+  vars NAME OTHERNAME : String .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtDAReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtDAReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtDAReverse(CODES), CODE) .
+
+  eq mbtDAOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtDAOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtDAOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtDAOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  eq mbtDAAlloc(
+       mbtInvoke(allocOperation, mbtArgs(ARGS), mbtBind(OUTPUTS)), WATCH) =
+    (WATCH >= 0) and
+    (mbtDAOutputSlot("operation", OUTPUTS) == WATCH) and
+    (mbtArgValue("algorithm", ARGS) == mbtAlgorithm(algSha256)) and
+    (mbtArgValue("mode", ARGS) == mbtMode(modeDigest)) and
+    (mbtArgValue("maxKeySize", ARGS) == mbtNat(0)) .
+  eq mbtDAAlloc(STEP, WATCH) = false [owise] .
+
+  eq mbtDAUpdate(
+       mbtInvoke(DigestUpdate, mbtArgs(ARGS), OUTPUT), WATCH, VALUE) =
+    (WATCH >= 0) and
+    (mbtArgValue("operation", ARGS) == mbtRef(WATCH)) and
+    (mbtArgValue("chunk", ARGS) == VALUE) .
+  eq mbtDAUpdate(STEP, WATCH, VALUE) = false [owise] .
+
+  eq mbtDAFinal(
+       mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT), WATCH) =
+    (WATCH >= 0) and
+    (mbtArgValue("operation", ARGS) == mbtRef(WATCH)) and
+    (mbtArgValue("chunk", ARGS) == mbtData(nil)) and
+    (mbtArgValue("hashLen", ARGS) == mbtNat(32)) .
+  eq mbtDAFinal(STEP, WATCH) = false [owise] .
+
+  --- mbtDAReverse aligns the most recent code with the newest observation.
+  --- The model must complete the calls, but their GP postconditions are not
+  --- baked into the reachability target.
+  eq mbtDAPattern(
+       mbtCode(FINAL, mbtCode(TAIL, mbtCode(HEAD,
+         mbtCode(ALLOC, CODES)))), WATCH) =
+    mbtDAAlloc(mbtDigestAccumInput(ALLOC), WATCH) and
+    mbtDAUpdate(mbtDigestAccumInput(HEAD), WATCH,
+      mbtData(data(97) data(98))) and
+    mbtDAUpdate(mbtDigestAccumInput(TAIL), WATCH,
+      mbtData(data(99) data(100))) and
+    mbtDAFinal(mbtDigestAccumInput(FINAL), WATCH) .
+  eq mbtDAPattern(CODES, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtDigestAccumTarget(WATCH) =
+    not BLOCKED and mbtDAPattern(mbtDAReverse(CODES), WATCH) .
+  eq CFG |= mbtDigestAccumTarget(WATCH) = false [owise] .
+  eq reachDigestAccum(WATCH) = <> mbtDigestAccumTarget(WATCH) .
+endom

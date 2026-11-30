@@ -1,0 +1,74 @@
+--- GP 1.3.1 section 5.6.4: PopulateTransientObject copies caller attributes.
+--- This fixture chooses Allocate -> Populate -> GetObjectBufferAttribute.
+--- The Populate step includes a tester-side post-call overwrite and release of
+--- its source buffers. This is not a GP API or a GP-model transition. The LTL
+--- target chooses the protocol; return bytes and length remain oracle checks.
+
+omod MBT-POPULATE-COPY-GOAL is
+  pr MBT-REQ-OBJECTIVE .
+
+  op mbtPopulateCopyInput : Nat -> MbtStep .
+  op mbtPopulateCopyReverse : MbtCodes -> MbtCodes .
+  op mbtPopulateCopyOutputSlot : String MbtOutputs -> Int .
+  op mbtPopulateCopyProtocol : MbtCodes MbtTrace Int -> Bool .
+  op mbtPopulateCopyTarget : Int -> Prop [ctor] .
+  op reachPopulateCopy : Int -> Formula .
+
+  vars ALLOC POP GET : Nat .
+  var WATCH SLOT : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars AOBS POBS GOBS : MbtObservation .
+  var ARGS : MbtArgs .
+  var OUT : MbtOutputSpec .
+  var STEP : MbtStep .
+  var OUTPUTS : MbtOutputs .
+  vars NAME OTHERNAME : String .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtPopulateCopyReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtPopulateCopyReverse(mbtCode(ALLOC, CODES)) =
+    mbtAppendCode(mbtPopulateCopyReverse(CODES), ALLOC) .
+  eq mbtPopulateCopyOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtPopulateCopyOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtPopulateCopyOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtPopulateCopyOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  op mbtPopulateCopyAlloc : MbtStep Int -> Bool .
+  op mbtPopulateCopyStep : MbtStep Int -> Bool .
+  op mbtPopulateCopyRead : MbtStep Int -> Bool .
+
+  eq mbtPopulateCopyAlloc(
+      mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), mbtBind(OUTPUTS)), WATCH) =
+    (mbtArgValue("objectType", ARGS) == mbtType(typeAes)) and
+    (mbtArgValue("maxObjectSize", ARGS) == mbtNat(128)) and
+    (mbtPopulateCopyOutputSlot("object", OUTPUTS) == WATCH) .
+  eq mbtPopulateCopyAlloc(STEP, WATCH) = false [owise] .
+  eq mbtPopulateCopyStep(
+      mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUT), WATCH) =
+    (mbtArgValue("object", ARGS) == mbtRef(WATCH)) and
+    (mbtArgValue("testerSourceAction", ARGS) == mbtNat(1)) .
+  eq mbtPopulateCopyStep(STEP, WATCH) = false [owise] .
+  eq mbtPopulateCopyRead(
+      mbtInvoke(GetObjectBufferAttribute, mbtArgs(ARGS), OUT), WATCH) =
+    (mbtArgValue("object", ARGS) == mbtRef(WATCH)) and
+    (mbtArgValue("attributeID", ARGS) == mbtNat(3221225472)) .
+  eq mbtPopulateCopyRead(STEP, WATCH) = false [owise] .
+
+  eq mbtPopulateCopyProtocol(
+      mbtCode(GET, mbtCode(POP, mbtCode(ALLOC, mbtCodesNil))),
+      mbtEvent(GOBS, mbtEvent(POBS, mbtEvent(AOBS, mbtNoEvents))), WATCH) =
+    AOBS == mbtReturned(success) and POBS == mbtReturned(success) and
+    mbtPopulateCopyAlloc(mbtPopulateCopyInput(ALLOC), WATCH) and
+    mbtPopulateCopyStep(mbtPopulateCopyInput(POP), WATCH) and
+    mbtPopulateCopyRead(mbtPopulateCopyInput(GET), WATCH) .
+  eq mbtPopulateCopyProtocol(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+      mbtPopulateCopyTarget(WATCH) =
+    not BLOCKED and mbtPopulateCopyProtocol(
+      mbtPopulateCopyReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtPopulateCopyTarget(WATCH) = false [owise] .
+  eq reachPopulateCopy(WATCH) = <> mbtPopulateCopyTarget(WATCH) .
+endom

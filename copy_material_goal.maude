@@ -1,0 +1,94 @@
+--- Derived GP objective: §5.6.6 says CopyObjectAttributes1 has the same
+--- effect on destination as PopulateTransientObject, using source attributes.
+--- Together with §5.6.4's copy contract, source removal should not alter the
+--- copied destination material. This is an inference from two GP clauses.
+--- The target selects API calls only; return bytes remain independent checks.
+
+omod MBT-COPY-MATERIAL-GOAL is
+  pr MBT-REQ-OBJECTIVE .
+
+  op mbtCopyMaterialInput : Nat -> MbtStep .
+  op mbtCopyMaterialReverse : MbtCodes -> MbtCodes .
+  op mbtCopyMaterialOutputSlot : String MbtOutputs -> Int .
+  op mbtCopyMaterialAlloc : MbtStep Int -> Bool .
+  op mbtCopyMaterialPopulate : MbtStep Int -> Bool .
+  op mbtCopyMaterialCopy : MbtStep Int Int -> Bool .
+  op mbtCopyMaterialFree : MbtStep Int -> Bool .
+  op mbtCopyMaterialRead : MbtStep Int -> Bool .
+  op mbtCopyMaterialProtocol : MbtCodes MbtTrace Int Int -> Bool .
+  op mbtCopyMaterialTarget : Int Int -> Prop [ctor] .
+  op reachCopyMaterial : Int Int -> Formula .
+
+  vars GET FREE COPY ADST POP ASRC CODE : Nat .
+  vars SRC DST SLOT : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars GOBS FOBS COBS DOBS POBS SOBS : MbtObservation .
+  var ARGS : MbtArgs .
+  var OUTPUTS : MbtOutputs .
+  var OUT : MbtOutputSpec .
+  var STEP : MbtStep .
+  vars NAME OTHERNAME : String .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCopyMaterialReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtCopyMaterialReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtCopyMaterialReverse(CODES), CODE) .
+  eq mbtCopyMaterialOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtCopyMaterialOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtCopyMaterialOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtCopyMaterialOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  eq mbtCopyMaterialAlloc(
+      mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), mbtBind(OUTPUTS)), SRC) =
+    (mbtArgValue("objectType", ARGS) == mbtType(typeAes)) and
+    (mbtArgValue("maxObjectSize", ARGS) == mbtNat(128)) and
+    (mbtCopyMaterialOutputSlot("object", OUTPUTS) == SRC) .
+  eq mbtCopyMaterialAlloc(STEP, SRC) = false [owise] .
+  eq mbtCopyMaterialPopulate(
+      mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUT), SRC) =
+    mbtArgValue("object", ARGS) == mbtRef(SRC) .
+  eq mbtCopyMaterialPopulate(STEP, SRC) = false [owise] .
+  eq mbtCopyMaterialCopy(
+      mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUT), SRC, DST) =
+    (mbtArgValue("srcObject", ARGS) == mbtRef(SRC)) and
+    (mbtArgValue("destObject", ARGS) == mbtRef(DST)) .
+  eq mbtCopyMaterialCopy(STEP, SRC, DST) = false [owise] .
+  eq mbtCopyMaterialFree(
+      mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUT), SRC) =
+    mbtArgValue("object", ARGS) == mbtRef(SRC) .
+  eq mbtCopyMaterialFree(STEP, SRC) = false [owise] .
+  eq mbtCopyMaterialRead(
+      mbtInvoke(GetObjectBufferAttribute, mbtArgs(ARGS), OUT), DST) =
+    (mbtArgValue("object", ARGS) == mbtRef(DST)) and
+    (mbtArgValue("attributeID", ARGS) == mbtNat(3221225472)) .
+  eq mbtCopyMaterialRead(STEP, DST) = false [owise] .
+
+  eq mbtCopyMaterialProtocol(
+      mbtCode(GET, mbtCode(FREE, mbtCode(COPY,
+        mbtCode(ADST, mbtCode(POP, mbtCode(ASRC, mbtCodesNil)))))),
+      mbtEvent(GOBS, mbtEvent(FOBS, mbtEvent(COBS,
+        mbtEvent(DOBS, mbtEvent(POBS, mbtEvent(SOBS, mbtNoEvents)))))),
+      SRC, DST) =
+    (SRC >= 0) and (DST >= 0) and (SRC =/= DST) and
+    (SOBS == mbtReturned(success)) and
+    (POBS == mbtReturned(success)) and
+    (DOBS == mbtReturned(success)) and
+    (COBS == mbtReturned(success)) and
+    (FOBS == mbtReturned(noReturnCode)) and
+    mbtCopyMaterialAlloc(mbtCopyMaterialInput(ASRC), SRC) and
+    mbtCopyMaterialPopulate(mbtCopyMaterialInput(POP), SRC) and
+    mbtCopyMaterialAlloc(mbtCopyMaterialInput(ADST), DST) and
+    mbtCopyMaterialCopy(mbtCopyMaterialInput(COPY), SRC, DST) and
+    mbtCopyMaterialFree(mbtCopyMaterialInput(FREE), SRC) and
+    mbtCopyMaterialRead(mbtCopyMaterialInput(GET), DST) .
+  eq mbtCopyMaterialProtocol(CODES, EVENTS, SRC, DST) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+      mbtCopyMaterialTarget(SRC, DST) =
+    not BLOCKED and mbtCopyMaterialProtocol(
+      mbtCopyMaterialReverse(CODES), EVENTS, SRC, DST) .
+  eq CFG |= mbtCopyMaterialTarget(SRC, DST) = false [owise] .
+  eq reachCopyMaterial(SRC, DST) = <> mbtCopyMaterialTarget(SRC, DST) .
+endom

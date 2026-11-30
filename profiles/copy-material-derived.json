@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "binding_policy": {"default": "require-bound", "handle": "require-bound"},
+  "max_api_calls": 6,
+  "max_cases": 1,
+  "candidates": [
+    {"api": "TEE_AllocateTransientObject", "args": {"objectType": "TEE_TYPE_AES", "maxObjectSize": 128}, "bind": {"object": "source"}},
+    {"api": "TEE_PopulateTransientObject", "args": {"object": {"ref": "source"}, "attrs": [{"id": "TEE_ATTR_SECRET_VALUE", "hex": "000102030405060708090a0b0c0d0e0f"}]}},
+    {"api": "TEE_AllocateTransientObject", "args": {"objectType": "TEE_TYPE_AES", "maxObjectSize": 128}, "bind": {"object": "destination"}},
+    {"api": "TEE_CopyObjectAttributes1", "args": {"destObject": {"ref": "destination"}, "srcObject": {"ref": "source"}}},
+    {"api": "TEE_FreeTransientObject", "args": {"object": {"ref": "source"}}},
+    {"api": "TEE_GetObjectBufferAttribute", "args": {"object": {"ref": "destination"}, "attributeID": "TEE_ATTR_SECRET_VALUE"}}
+  ]
+}

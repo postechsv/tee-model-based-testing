@@ -30,6 +30,7 @@ omod MBT-TOY-DRIVER is
   op mbtMode : Mode -> MbtValue [ctor] .
   op mbtUsages : Set{Usage} -> MbtValue [ctor] .
   op mbtAttributes : Set{CryptoAttribute} -> MbtValue [ctor] .
+  op mbtData : List{Data} -> MbtValue [ctor] .
   op mbtRef : Int -> MbtValue [ctor] .
   op mbtValueRef : Int -> MbtValue [ctor] .
   sort MbtPolicy .
@@ -49,6 +50,11 @@ omod MBT-TOY-DRIVER is
   op mbtOperationInfo : ReturnCode? Algorithm OpClass Mode Nat Nat Nat Nat Nat -> MbtObservation [ctor] .
   op mbtOperationInfoMultiple : ReturnCode? Algorithm OpClass Mode Nat Nat Nat State Nat MbtKeyInfoList -> MbtObservation [ctor] .
   op mbtOperationInfoMultipleShort : ReturnCode? Nat -> MbtObservation [ctor] .
+  --- The GP digest bytes are symbolic; the model observer records only length.
+  op mbtDigestFinal : ReturnCode? Nat -> MbtObservation [ctor] .
+  --- Attribute bytes are represented by the existing sizedAttrVal constructor.
+  --- Caller-buffer mutation is a tester action, not a GP state transition.
+  op mbtAttributeMaterial : ReturnCode? Nat Nat -> MbtObservation [ctor] .
   op mbtInvalidOperationInfoSize : Nat -> MbtObservation [ctor] .
   op mbtPanicked : -> MbtObservation [ctor] .
   op mbtNoEvents : -> MbtTrace [ctor] .
@@ -73,9 +79,10 @@ omod MBT-TOY-DRIVER is
   var OSTATE : State .
   vars B1 B2 B3 B4 : Bool .
   var KEYINFO : TeeOperationInfoKeyList .
-  vars BITS OBJSIZE MAXSIZE DATASIZE DATAPOS : Nat .
+  vars BITS OBJSIZE MAXSIZE DATASIZE DATAPOS MATERIAL : Nat .
   var USAGES : Set{Usage} .
   var ATTRS : Set{CryptoAttribute} .
+  var DATA : List{Data} .
   var FLAGS : Set{DataAccessFlag} .
   var API : TeeApi .
   var CALL : Call .
@@ -124,6 +131,7 @@ omod MBT-TOY-DRIVER is
   op mbtAsMode : MbtValue -> Mode .
   op mbtAsUsages : MbtValue -> Set{Usage} .
   op mbtAsAttributes : MbtValue -> Set{CryptoAttribute} .
+  op mbtAsData : MbtValue -> List{Data} .
   op mbtResolve : MbtValue MbtBindings -> Oid .
   eq mbtAsNat(mbtNat(BITS)) = BITS .
   eq mbtAsType(mbtType(OBJTYPE)) = OBJTYPE .
@@ -131,6 +139,7 @@ omod MBT-TOY-DRIVER is
   eq mbtAsMode(mbtMode(MODE)) = MODE .
   eq mbtAsUsages(mbtUsages(USAGES)) = USAGES .
   eq mbtAsAttributes(mbtAttributes(ATTRS)) = ATTRS .
+  eq mbtAsData(mbtData(DATA)) = DATA .
   eq mbtResolve(mbtRef(SLOT), BINDINGS) = mbtHandle(SLOT, BINDINGS) .
 
   op mbtScalarPresent : MbtValue -> Bool .
@@ -176,6 +185,9 @@ omod MBT-TOY-DRIVER is
       # mbtAsNat(mbtArgValue("maxObjectSize", ARGS))] .
   eq mbtCall(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     GetObjectInfo1[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(GetObjectBufferAttribute, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    GetObjectBufferAttribute[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)
+      # secretValue] .
   eq mbtCall(mbtInvoke(RestrictObjectUsage1, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     RestrictObjectUsage1[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)
       # mbtResolveUsages(mbtArgValue("objectUsage", ARGS), BINDINGS)] .
@@ -184,11 +196,17 @@ omod MBT-TOY-DRIVER is
   eq mbtCall(mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     PopulateTransientObject[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)
       # mbtAsAttributes(mbtArgValue("attrs", ARGS))] .
+  eq mbtCall(mbtInvoke(GenerateKey, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    GenerateKey[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)
+      # mbtAsNat(mbtArgValue("keySize", ARGS))
+      # mbtAsAttributes(mbtArgValue("params", ARGS))] .
   eq mbtCall(mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     copyObjAttrs1[# mbtResolve(mbtArgValue("destObject", ARGS), BINDINGS)
       # mbtResolve(mbtArgValue("srcObject", ARGS), BINDINGS)] .
   eq mbtCall(mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     FreeTransientObject[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(CloseObject, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    CloseObject[# mbtResolve(mbtArgValue("object", ARGS), BINDINGS)] .
   eq mbtCall(mbtInvoke(allocOperation, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     allocOperation[# mbtAsAlgorithm(mbtArgValue("algorithm", ARGS))
       # mbtAsMode(mbtArgValue("mode", ARGS)) # mbtAsNat(mbtArgValue("maxKeySize", ARGS))] .
@@ -217,6 +235,15 @@ omod MBT-TOY-DRIVER is
       # mbtResolve(mbtArgValue("srcOperation", ARGS), BINDINGS)] .
   eq mbtCall(mbtInvoke(FreeOperation, mbtArgs(ARGS), OUTPUT), BINDINGS) =
     FreeOperation[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(resetOperation, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    resetOperation[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)] .
+  eq mbtCall(mbtInvoke(DigestUpdate, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    DigestUpdate[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)
+      # mbtAsData(mbtArgValue("chunk", ARGS))] .
+  eq mbtCall(mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    DigestDoFinal[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)
+      # mbtAsData(mbtArgValue("chunk", ARGS))
+      # dataSize(mbtAsNat(mbtArgValue("hashLen", ARGS)))] .
 
   --- API-specific extraction exposes defined outputs under their GP names.
   op mbtOutputValues : Call -> MbtArgs .
@@ -254,6 +281,8 @@ omod MBT-TOY-DRIVER is
   op mbtAfterCall : TeeApi MbtInputSpec Call MbtBindings -> MbtBindings .
   eq mbtAfterCall(FreeTransientObject, mbtArgs(ARGS), FreeTransientObject[PARAMS], BINDINGS) =
     mbtClearRef(mbtArgValue("object", ARGS), BINDINGS) .
+  eq mbtAfterCall(CloseObject, mbtArgs(ARGS), CloseObject[PARAMS], BINDINGS) =
+    mbtClearRef(mbtArgValue("object", ARGS), BINDINGS) .
   eq mbtAfterCall(FreeOperation, mbtArgs(ARGS), FreeOperation[PARAMS], BINDINGS) =
     mbtClearRef(mbtArgValue("operation", ARGS), BINDINGS) .
   eq mbtAfterCall(API, INPUT, CALL, BINDINGS) = BINDINGS [owise] .
@@ -275,6 +304,8 @@ omod MBT-TOY-DRIVER is
     (if usageDerive in USAGES then 64 else 0 fi) .
 
   op mbtObserve : Call -> MbtObservation .
+  op mbtDataSize : DataSize -> Nat .
+  eq mbtDataSize(dataSize(BITS)) = BITS .
   op mbtOpFlags : Bool Bool Bool Bool -> Nat .
   eq mbtOpFlags(B1, B2, B3, B4) =
     (if B1 then 524288 else 0 fi) + (if B2 then 262144 else 0 fi) +
@@ -297,6 +328,12 @@ omod MBT-TOY-DRIVER is
       mbtOpFlags(B1, B2, B3, B4), OSTATE, BITS, mbtObserveKeys(KEYINFO)) .
   eq mbtObserve(GetOperationInfoMultiple[# errorShortBuffer # dataSize(BITS)]) =
     mbtOperationInfoMultipleShort(errorShortBuffer, BITS) .
+  eq mbtObserve(DigestDoFinal[# success # DATA]) =
+    mbtDigestFinal(success, mbtDataSize(outputSize(DATA))) .
+  eq mbtObserve(DigestDoFinal[# errorShortBuffer # dataSize(BITS)]) =
+    mbtDigestFinal(errorShortBuffer, BITS) .
+  eq mbtObserve(GetObjectBufferAttribute[# success # sizedAttrVal(BITS, MATERIAL)]) =
+    mbtAttributeMaterial(success, BITS, MATERIAL) .
   eq mbtObserve(API[# RET PARAMS]) = mbtReturned(RET) [owise] .
 
   op mbtStart : MbtSteps -> Configuration .

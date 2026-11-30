@@ -515,6 +515,697 @@
       "anchor_card_ids": [
         "GP131-TEE_PopulateTransientObject-populate_copies_material"
       ]
+    },
+    {
+      "goal_family": "copy-attributes",
+      "source_case_id": "GP131-TEE_CopyObjectAttributes1-copy_attributes_and_usage",
+      "card_id": "GP131-TEE_CopyObjectAttributes1-copy_attributes_and_usage",
+      "status": "partial_binding",
+      "parameters": {
+        "branch": "success"
+      },
+      "supported_clause_ids": [
+        "return",
+        "usage"
+      ],
+      "partial_clause_ids": [
+        "usage"
+      ],
+      "unbound_clause_ids": [
+        "attributes"
+      ],
+      "scope": {
+        "fixture": "initialized AES source and uninitialized compatible AES destination",
+        "observed_projection": "raw Copy response and public GetObjectInfo1 metadata",
+        "not_covered": [
+          "copied secret attribute bytes",
+          "non-AES subtype compatibility",
+          "persistent source and storage faults"
+        ]
+      }
+    },
+    {
+      "goal_family": "copy-attributes",
+      "source_case_id": "GP131-TEE_CopyObjectAttributes1-source_uninitialized",
+      "card_id": "GP131-TEE_CopyObjectAttributes1-source_uninitialized",
+      "status": "partial_binding",
+      "parameters": {
+        "branch": "source_uninitialized"
+      },
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "uninitialized AES source and uninitialized AES destination",
+        "observed_projection": "raw Copy response and public GetObjectInfo1 metadata",
+        "not_covered": [
+          "copied secret attribute bytes",
+          "non-AES subtype compatibility",
+          "persistent source and storage faults"
+        ]
+      }
+    },
+    {
+      "goal_family": "copy-attributes",
+      "source_case_id": "GP131-TEE_CopyObjectAttributes1-destination_initialized",
+      "card_id": "GP131-TEE_CopyObjectAttributes1-destination_initialized",
+      "status": "partial_binding",
+      "parameters": {
+        "branch": "destination_initialized"
+      },
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "initialized AES source and initialized AES destination",
+        "observed_projection": "raw Copy response and public GetObjectInfo1 metadata",
+        "not_covered": [
+          "copied secret attribute bytes",
+          "non-AES subtype compatibility",
+          "persistent source and storage faults"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-null-noop",
+      "source_case_id": "GP131-TEE_FreeOperation-null_noop",
+      "card_id": "GP131-TEE_FreeOperation-null_noop",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "state"
+      ],
+      "partial_clause_ids": [
+        "state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "one live AES operation and an explicitly NULL operation handle",
+        "observed_projection": "void return and defined public GetOperationInfo fields before/after; unset AES-CBC keySize excluded",
+        "not_covered": [
+          "unobserved global or private resource state",
+          "unset AES-CBC single-key GetOperationInfo.keySize is unspecified"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-same-key",
+      "source_case_id": "GP131-TEE_SetOperationKey2-same_object",
+      "card_id": "GP131-TEE_SetOperationKey2-same_object",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return"
+      ],
+      "partial_clause_ids": [
+        "return"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "AES-XTS-256 operation and initialized AES-128 object used for both keys",
+        "observed_projection": "SetOperationKey2 raw return code",
+        "not_covered": [
+          "distinct keys with equal material",
+          "SM2_KEP",
+          "pre-v1.2 backward-compatible TAs"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-copy-incompatible",
+      "source_case_id": "GP131-TEE_CopyOperation-incompatible_handles",
+      "card_id": "GP131-TEE_CopyOperation-incompatible_handles",
+      "status": "partial_binding",
+      "parameters": {
+        "reason": "mode_mismatch"
+      },
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "AES-CBC operations with opposite modes",
+        "observed_projection": "CopyOperation raw TA terminal event",
+        "not_covered": [
+          "other incompatible algorithms or types",
+          "hardware failure"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-copy-oversize",
+      "source_case_id": "GP131-TEE_CopyOperation-incompatible_handles",
+      "card_id": "GP131-TEE_CopyOperation-incompatible_handles",
+      "status": "partial_binding",
+      "parameters": {
+        "reason": "source_key_exceeds_destination_max"
+      },
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "AES-CBC source with 256-bit key and 128-bit destination capacity",
+        "observed_projection": "CopyOperation raw TA terminal event",
+        "not_covered": [
+          "other incompatible algorithms or types",
+          "hardware failure"
+        ]
+      }
+    },
+    {
+      "goal_family": "close-null",
+      "source_case_id": "GP131-TEE_CloseObject-null_noop",
+      "card_id": "GP131-TEE_CloseObject-null_noop",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "state"
+      ],
+      "partial_clause_ids": [
+        "state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "one live AES-128 object and explicit TEE_HANDLE_NULL close",
+        "observed_projection": "void response and six public GetObjectInfo1 fields before/after",
+        "not_covered": [
+          "unobserved global/storage or secret state"
+        ]
+      }
+    },
+    {
+      "goal_family": "generate-key",
+      "source_case_id": "GP131-TEE_GenerateKey-random_material_initializes",
+      "card_id": "GP131-TEE_GenerateKey-random_material_initializes",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return"
+      ],
+      "partial_clause_ids": [
+        "return"
+      ],
+      "unbound_clause_ids": [
+        "material"
+      ],
+      "scope": {
+        "fixture": "fresh AES-128 transient object, keySize=128 and no generation parameters",
+        "observed_projection": "TEE_GenerateKey return code",
+        "not_covered": [
+          "random key bytes",
+          "post-generation object size or initialization, which remains symbolic in the model"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-info-initial",
+      "source_case_id": "GP131-TEE_GetOperationInfo-describe",
+      "card_id": "GP131-TEE_GetOperationInfo-describe",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "allocation_fields",
+        "operation_class",
+        "key_size",
+        "required_usage",
+        "handle_state"
+      ],
+      "partial_clause_ids": [
+        "allocation_fields",
+        "operation_class",
+        "key_size",
+        "required_usage",
+        "handle_state"
+      ],
+      "unbound_clause_ids": [
+        "digest_length"
+      ],
+      "scope": {
+        "fixture": "fresh unkeyed AES-CBC or AES-XTS operations",
+        "observed_projection": "GP-defined public GetOperationInfo fields: AES-XTS multi-key keySize=0, allocation/mode/class/usage/flags; omit undefined cipher digestLength and unset AES-CBC single-key keySize",
+        "not_covered": [
+          "keyed or initialized states",
+          "non-AES algorithms",
+          "unset AES-CBC single-key GetOperationInfo.keySize is unspecified"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-copy-success",
+      "source_case_id": "GP131-TEE_CopyOperation-copy_state_and_keys",
+      "card_id": "GP131-TEE_CopyOperation-copy_state_and_keys",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "compatible_return",
+        "public_state_projection"
+      ],
+      "partial_clause_ids": [
+        "public_state_projection"
+      ],
+      "unbound_clause_ids": [
+        "key_material_equality"
+      ],
+      "scope": {
+        "fixture": "compatible AES-CBC operations with initialized 128-bit source key and normal cryptographic hardware",
+        "observed_projection": "void copy response and seven defined GetOperationInfo metadata fields",
+        "not_covered": [
+          "exact secret key bytes",
+          "private cryptographic internal state",
+          "hardware failure"
+        ]
+      }
+    },
+    {
+      "goal_family": "digest-short-buffer",
+      "source_case_id": "GP131-TEE_DigestDoFinal-short_nonxof",
+      "card_id": "GP131-TEE_DigestDoFinal-short_nonxof",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "state"
+      ],
+      "partial_clause_ids": [
+        "state"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "SHA-256 digest, known bytes, short capacity followed by sufficient same-handle retry",
+        "observed_projection": "SHORT_BUFFER code, required length and retry result",
+        "not_covered": [
+          "other non-XOF digests",
+          "private internal state"
+        ]
+      }
+    },
+    {
+      "goal_family": "digest-final-hash",
+      "source_case_id": "GP131-TEE_DigestDoFinal-final_hash",
+      "card_id": "GP131-TEE_DigestDoFinal-final_hash",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "hash"
+      ],
+      "partial_clause_ids": [
+        "hash"
+      ],
+      "unbound_clause_ids": [
+        "reset"
+      ],
+      "scope": {
+        "fixture": "SHA-256 digest, known bytes and sufficient output capacity",
+        "observed_projection": "SUCCESS and output hash bytes compared with independent SHA-256",
+        "not_covered": [
+          "reset to initial state after successful final",
+          "other digest algorithms"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-reset-keyed",
+      "source_case_id": "GP131-TEE_ResetOperation-reset_preserves_keys",
+      "card_id": "GP131-TEE_ResetOperation-reset_preserves_keys",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "initial_state",
+        "key"
+      ],
+      "partial_clause_ids": [
+        "initial_state",
+        "key"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "keyed AES-CBC operation with public info before and after reset",
+        "observed_projection": "void reset and seven public metadata fields",
+        "not_covered": [
+          "secret key byte identity",
+          "private cipher state"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-copy-unkeyed",
+      "source_case_id": "GP131-TEE_CopyOperation-copy_state_and_keys",
+      "card_id": "GP131-TEE_CopyOperation-copy_state_and_keys",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "compatible_return",
+        "public_state_projection"
+      ],
+      "partial_clause_ids": [
+        "public_state_projection"
+      ],
+      "unbound_clause_ids": [
+        "key_material_equality"
+      ],
+      "scope": {
+        "fixture": "compatible AES-CBC source/destination operations, both fresh and unkeyed; normal cryptographic hardware",
+        "observed_projection": "void CopyOperation response and GP-defined public GetOperationInfo fields, excluding unset AES-CBC single-key keySize",
+        "not_covered": [
+          "key material copy",
+          "clearing a previously keyed destination",
+          "active/extracting state",
+          "hardware failure",
+          "unset AES-CBC single-key GetOperationInfo.keySize is unspecified"
+        ]
+      }
+    },
+    {
+      "goal_family": "object-info-initial",
+      "source_case_id": "GP131-TEE_GetObjectInfo1-transient_information",
+      "card_id": "GP131-TEE_GetObjectInfo1-transient_information",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "type",
+        "max_size",
+        "object_size",
+        "usage",
+        "data_size",
+        "data_position"
+      ],
+      "partial_clause_ids": [
+        "usage"
+      ],
+      "unbound_clause_ids": [
+        "handle_flags"
+      ],
+      "scope": {
+        "fixture": "fresh uninitialized AES transient object at 128, 192 or 256 bits",
+        "observed_projection": "GetObjectInfo1 return plus six public metadata fields and low seven usage bits",
+        "not_covered": [
+          "handleFlags are not captured by current executor",
+          "high and reserved usage bits",
+          "initialized and persistent objects"
+        ]
+      }
+    },
+    {
+      "goal_family": "allocate-initial",
+      "source_case_id": "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+      "card_id": "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "uninitialized",
+        "usage"
+      ],
+      "partial_clause_ids": [
+        "uninitialized",
+        "usage"
+      ],
+      "unbound_clause_ids": [
+        "handle"
+      ],
+      "scope": {
+        "fixture": "AES transient allocation at 128, 192 or 256 bits followed by public Info",
+        "observed_projection": "allocation success, objectSize zero and low seven initial usage bits",
+        "not_covered": [
+          "unobserved global resource state",
+          "high and reserved usage bits",
+          "other key types and allocation failures"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-info-multiple-short",
+      "source_case_id": "GP131-TEE_GetOperationInfoMultiple-short_structure",
+      "card_id": "GP131-TEE_GetOperationInfoMultiple-short_structure",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return"
+      ],
+      "partial_clause_ids": [
+        "return"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "fresh live AES-CBC one-key or AES-XTS two-key operation, operationInfo buffer capacity 0 or 32 with valid pointer",
+        "observed_projection": "TEE_ERROR_SHORT_BUFFER plus required operationSize (40 or 48 bytes) from GP §3.4.4 [outbuf] and §6.1.3 structure layout",
+        "not_covered": [
+          "buffer contents on SHORT_BUFFER",
+          "allocation failure",
+          "other operation classes and key counts"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-info-multiple-full",
+      "source_case_id": "GP131-TEE_GetOperationInfoMultiple-describe_all_keys",
+      "card_id": "GP131-TEE_GetOperationInfoMultiple-describe_all_keys",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "allocation_fields",
+        "operation_class",
+        "digest_length",
+        "handle_state",
+        "operation_state",
+        "key_count",
+        "key_info",
+        "size"
+      ],
+      "partial_clause_ids": [
+        "allocation_fields",
+        "operation_class",
+        "digest_length",
+        "handle_state",
+        "operation_state",
+        "key_count",
+        "key_info",
+        "size"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "fresh unkeyed AES-CBC one-key or AES-XTS two-key operation with exact 40/48-byte output capacity",
+        "observed_projection": "TEE_SUCCESS, full defined public structure, and required byte length from GP §3.4.4 and §6.1.3",
+        "not_covered": [
+          "other operation classes",
+          "keyed, active, or extracting states",
+          "trailing output capacity canary"
+        ]
+      }
+    },
+    {
+      "goal_family": "populate-copy",
+      "source_case_id": "GP131-TEE_PopulateTransientObject-populate_copies_material",
+      "card_id": "GP131-TEE_PopulateTransientObject-populate_copies_material",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "attributes",
+        "buffers"
+      ],
+      "partial_clause_ids": [
+        "attributes",
+        "buffers"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "AES-128 transient object populated with explicit SECRET_VALUE bytes; caller attribute array and source buffer overwritten then freed after return",
+        "observed_projection": "Populate TEE_SUCCESS, confirmed tester action, later GetObjectBufferAttribute success, original 16-byte length and exact bytes",
+        "not_covered": [
+          "other object types",
+          "other attributes",
+          "persistent objects",
+          "separate overwrite-only and free-only partitions"
+        ]
+      }
+    },
+    {
+      "goal_family": "generate-key-repeated",
+      "source_case_id": "GP131-TEE_GenerateKey-not_uninitialized_transient",
+      "card_id": "GP131-TEE_GenerateKey-not_uninitialized_transient",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "AES-128 object after one successful GenerateKey; second GenerateKey on the same handle",
+        "observed_projection": "TA terminal Panic after an observed successful first generation",
+        "not_covered": [
+          "invalid, persistent and other initialized object types",
+          "post-Panic state and generated key bytes"
+        ]
+      }
+    },
+    {
+      "goal_family": "generate-key-oversized",
+      "source_case_id": "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize",
+      "card_id": "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "fresh uninitialized AES-128 object, keySize=256 above allocated maximum",
+        "observed_projection": "TA terminal Panic after successful allocation",
+        "not_covered": [
+          "unsupported-but-within-max key sizes",
+          "variable-size key types requiring keySize=0",
+          "post-Panic state"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-reset-unkeyed",
+      "source_case_id": "GP131-TEE_ResetOperation-invalid_or_key_unset",
+      "card_id": "GP131-TEE_ResetOperation-invalid_or_key_unset",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "terminal"
+      ],
+      "partial_clause_ids": [
+        "terminal"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "fresh unkeyed AES-CBC-128 operation",
+        "observed_projection": "TA terminal Panic after successful AllocateOperation",
+        "not_covered": [
+          "invalid operation handles",
+          "other unkeyed algorithms and modes",
+          "post-Panic state"
+        ]
+      }
+    },
+    {
+      "goal_family": "copy-material-derived",
+      "derived_id": "DERIVED-GP131-TEE_CopyObjectAttributes1-material_after_source_free",
+      "anchor_card_ids": [
+        "GP131-TEE_CopyObjectAttributes1-copy_independent_material",
+        "GP131-TEE_PopulateTransientObject-populate_copies_material"
+      ],
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [],
+      "partial_clause_ids": [],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "initialized AES-128 source copied into uninitialized AES-128 destination, then source freed",
+        "observed_projection": "Copy SUCCESS and destination GetObjectBufferAttribute exact original 16-byte SECRET_VALUE after source free",
+        "inference": "GP §5.6.6 destination effect equals Populate using source attributes; GP §5.6.4 Populate copies attributes",
+        "not_covered": [
+          "full unstructured CopyObjectAttributes1 material card",
+          "other object types",
+          "persistent source",
+          "other source mutations"
+        ]
+      }
+    },
+    {
+      "goal_family": "operation-clear-key",
+      "source_case_id": "GP131-TEE_SetOperationKey-clear_key",
+      "card_id": "GP131-TEE_SetOperationKey-clear_key",
+      "status": "partial_binding",
+      "parameters": {
+        "usage_bits": [
+          0
+        ],
+        "usage_bits_role": "observation_partition",
+        "prior_key": "present"
+      },
+      "supported_clause_ids": [
+        "return",
+        "key",
+        "state"
+      ],
+      "partial_clause_ids": [
+        "key",
+        "state"
+      ],
+      "unbound_clause_ids": [
+        "material"
+      ],
+      "scope": {
+        "fixture": "AES-CBC-128 encrypt operation with a populated AES-128 transient key, initially keyed, then SetOperationKey(NULL)",
+        "observed_projection": "SetKey return and before/after GetOperationInfoMultiple KEY_SET, operationState and keyInformation[0].keySize 128→0",
+        "not_covered": [
+          "NULL clear when no prior key",
+          "private-memory zeroization of old key bytes",
+          "other algorithms, modes, sizes, persistent objects",
+          "follow-up ResetOperation Panic as an independent supplementary control",
+          "legacy GetOperationInfo unset single-key keySize is unspecified by GP §6.2.3"
+        ]
+      },
+      "rationale": "GP §6.2.6 public key-clear clause; old copied material destruction requires private instrumentation and stays unbound."
+    },
+    {
+      "goal_family": "digest-accumulate",
+      "source_case_id": "GP131-TEE_DigestUpdate-accumulate",
+      "card_id": "GP131-TEE_DigestUpdate-accumulate",
+      "status": "partial_binding",
+      "parameters": {
+        "usage_bits": [
+          0
+        ],
+        "usage_bits_role": "observation_partition",
+        "algorithm": "SHA-256"
+      },
+      "supported_clause_ids": [
+        "return",
+        "accumulation"
+      ],
+      "partial_clause_ids": [
+        "accumulation"
+      ],
+      "unbound_clause_ids": [
+        "active_state",
+        "partition"
+      ],
+      "scope": {
+        "fixture": "SHA-256 operation; two consecutive non-block-aligned chunks ab and cd, each within the 64-byte caller limit",
+        "observed_projection": "two void DigestUpdate responses and concrete SHA-256(abcd) from public DoFinal output",
+        "not_covered": [
+          "active operationState projection",
+          "chunk partition equivalence",
+          "empty update",
+          "other digest algorithms and long messages",
+          "algorithm maximum-length boundary",
+          "extracting state and hardware failures"
+        ]
+      },
+      "rationale": "GP §6.3.1 cumulative ordered update; public final digest independently checked against hashlib. Active-state and partition variants remain unbound."
     }
   ]
 }

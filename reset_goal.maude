@@ -1,0 +1,162 @@
+--- GP 1.3.1 section 6.2.5: a keyed multi-stage operation remains keyed
+--- after ResetOperation. This objective reaches a public GetOperationInfo,
+--- reset, GetOperationInfo protocol after a successfully populated key has
+--- been passed to SetOperationKey. Calls before that protocol may interleave.
+--- The public metadata relation is checked by reset_requirement.py, not
+--- assumed in the LTL target. No GP system-model source is modified.
+
+omod MBT-RESET-OP-KEYED-GOAL is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- Profile-generated equations map candidate codes to named GP calls.
+  op mbtResetOpInput : Nat -> MbtStep .
+  op mbtResetOpKeyedTarget : Int -> Prop [ctor] .
+  op reachResetOpKeyed : Int -> Formula .
+
+  vars CODE SETCODE BEFORECODE RESETCODE AFTERCODE : Nat .
+  vars WATCH SLOT KEY : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars OBS SETOBS BEFOREOBS RESETOBS AFTEROBS : MbtObservation .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  vars NAME OTHERNAME : String .
+  var ALGO : Algorithm .
+  var OC : OpClass .
+  var MODE : Mode .
+  vars DIGEST MAXSIZE KEYSIZE USAGE FLAGS : Nat .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtResetReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtResetReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtResetReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtResetReverseCodes(CODES), CODE) .
+
+  op mbtResetRefSlot : MbtValue -> Int .
+  eq mbtResetRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtResetRefSlot(VALUE) = -2 [owise] .
+
+  op mbtResetSetKeySlot : MbtStep -> Int .
+  eq mbtResetSetKeySlot(mbtInvoke(SetOperationKey, mbtArgs(ARGS), OUTPUT)) =
+    mbtResetRefSlot(mbtArgValue("operation", ARGS)) .
+  eq mbtResetSetKeySlot(STEP) = -2 [owise] .
+
+  op mbtResetSetKeyObjectSlot : MbtStep -> Int .
+  eq mbtResetSetKeyObjectSlot(
+       mbtInvoke(SetOperationKey, mbtArgs(ARGS), OUTPUT)) =
+    mbtResetRefSlot(mbtArgValue("key", ARGS)) .
+  eq mbtResetSetKeyObjectSlot(STEP) = -2 [owise] .
+
+  op mbtResetOutputSlot : String MbtOutputs -> Int .
+  eq mbtResetOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtResetOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtResetOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtResetOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  --- Work backwards from SetOperationKey. The most recent relevant key
+  --- lifecycle event must be a successful Populate on the same object slot.
+  --- Free/Reset/reallocation and other initialization invalidate it.
+  op mbtResetKeyBoundary : MbtStep MbtObservation Int -> Int .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT), OBS, KEY) =
+    if mbtResetRefSlot(mbtArgValue("object", ARGS)) == KEY
+      then if OBS == mbtReturned(success) then 1 else -1 fi
+      else 0 fi .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(AllocateTransientObject, mbtArgs(ARGS),
+         mbtBind(OUTPUTS)), OBS, KEY) =
+    if mbtResetOutputSlot("object", OUTPUTS) == KEY then -1 else 0 fi .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(ResetTransientObject, mbtArgs(ARGS), OUTPUT), OBS, KEY) =
+    if mbtResetRefSlot(mbtArgValue("object", ARGS)) == KEY
+      then -1 else 0 fi .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUTPUT), OBS, KEY) =
+    if mbtResetRefSlot(mbtArgValue("object", ARGS)) == KEY
+      then -1 else 0 fi .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(GenerateKey, mbtArgs(ARGS), OUTPUT), OBS, KEY) =
+    if mbtResetRefSlot(mbtArgValue("object", ARGS)) == KEY
+      then -1 else 0 fi .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT), OBS, KEY) =
+    if mbtResetRefSlot(mbtArgValue("destObject", ARGS)) == KEY
+      then -1 else 0 fi .
+  eq mbtResetKeyBoundary(
+       mbtInvoke(CloseObject, mbtArgs(ARGS), OUTPUT), OBS, KEY) =
+    if mbtResetRefSlot(mbtArgValue("object", ARGS)) == KEY
+      then -1 else 0 fi .
+  eq mbtResetKeyBoundary(STEP, OBS, KEY) = 0 [owise] .
+
+  op mbtResetKeyReady : MbtCodes MbtTrace Int -> Bool .
+  eq mbtResetKeyReady(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), KEY) =
+    if mbtResetKeyBoundary(mbtResetOpInput(CODE), OBS, KEY) == 0
+      then mbtResetKeyReady(CODES, EVENTS, KEY)
+      else mbtResetKeyBoundary(mbtResetOpInput(CODE), OBS, KEY) == 1 fi .
+  eq mbtResetKeyReady(CODES, EVENTS, KEY) = false [owise] .
+
+  op mbtResetInfoSlot : MbtStep -> Int .
+  eq mbtResetInfoSlot(mbtInvoke(GetOperationInfo, mbtArgs(ARGS), OUTPUT)) =
+    mbtResetRefSlot(mbtArgValue("operation", ARGS)) .
+  eq mbtResetInfoSlot(STEP) = -2 [owise] .
+
+  op mbtResetCallSlot : MbtStep -> Int .
+  eq mbtResetCallSlot(mbtInvoke(resetOperation, mbtArgs(ARGS), OUTPUT)) =
+    mbtResetRefSlot(mbtArgValue("operation", ARGS)) .
+  eq mbtResetCallSlot(STEP) = -2 [owise] .
+
+  op mbtResetPreInfo : MbtObservation -> Bool .
+  eq mbtResetPreInfo(mbtOperationInfo(noReturnCode, ALGO, OC, MODE,
+       DIGEST, MAXSIZE, KEYSIZE, USAGE, FLAGS)) = true .
+  eq mbtResetPreInfo(BEFOREOBS) = false [owise] .
+
+  --- If Reset itself panics, the target is reached without a post probe.
+  --- The checker reports a failed GP contract from the actual observation.
+  op mbtResetEarly : MbtCodes MbtTrace Int -> Bool .
+  eq mbtResetEarly(
+       mbtCode(RESETCODE, mbtCode(BEFORECODE,
+         mbtCode(SETCODE, CODES))),
+       mbtEvent(RESETOBS, mbtEvent(BEFOREOBS,
+         mbtEvent(mbtReturned(success), EVENTS))), WATCH) =
+    (WATCH >= 0) and
+    (mbtResetSetKeySlot(mbtResetOpInput(SETCODE)) == WATCH) and
+    (mbtResetSetKeyObjectSlot(mbtResetOpInput(SETCODE)) >= 0) and
+    mbtResetKeyReady(CODES, EVENTS,
+      mbtResetSetKeyObjectSlot(mbtResetOpInput(SETCODE))) and
+    (mbtResetInfoSlot(mbtResetOpInput(BEFORECODE)) == WATCH) and
+    mbtResetPreInfo(BEFOREOBS) and
+    (mbtResetCallSlot(mbtResetOpInput(RESETCODE)) == WATCH) and
+    (RESETOBS =/= mbtReturned(noReturnCode)) .
+  eq mbtResetEarly(CODES, EVENTS, WATCH) = false [owise] .
+
+  --- After a normal reset, inspect the same operation. The target accepts
+  --- any result of the post probe so divergence remains discoverable.
+  op mbtResetPost : MbtCodes MbtTrace Int -> Bool .
+  eq mbtResetPost(
+       mbtCode(AFTERCODE, mbtCode(RESETCODE,
+         mbtCode(BEFORECODE, mbtCode(SETCODE, CODES)))),
+       mbtEvent(AFTEROBS, mbtEvent(mbtReturned(noReturnCode),
+         mbtEvent(BEFOREOBS, mbtEvent(mbtReturned(success), EVENTS)))), WATCH) =
+    (WATCH >= 0) and
+    (mbtResetSetKeySlot(mbtResetOpInput(SETCODE)) == WATCH) and
+    (mbtResetSetKeyObjectSlot(mbtResetOpInput(SETCODE)) >= 0) and
+    mbtResetKeyReady(CODES, EVENTS,
+      mbtResetSetKeyObjectSlot(mbtResetOpInput(SETCODE))) and
+    (mbtResetInfoSlot(mbtResetOpInput(BEFORECODE)) == WATCH) and
+    mbtResetPreInfo(BEFOREOBS) and
+    (mbtResetCallSlot(mbtResetOpInput(RESETCODE)) == WATCH) and
+    (mbtResetInfoSlot(mbtResetOpInput(AFTERCODE)) == WATCH) .
+  eq mbtResetPost(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtResetOpKeyedTarget(WATCH) =
+    not BLOCKED and
+    (mbtResetEarly(mbtResetReverseCodes(CODES), EVENTS, WATCH) or
+     mbtResetPost(mbtResetReverseCodes(CODES), EVENTS, WATCH)) .
+  eq CFG |= mbtResetOpKeyedTarget(WATCH) = false [owise] .
+  eq reachResetOpKeyed(WATCH) = <> mbtResetOpKeyedTarget(WATCH) .
+endom

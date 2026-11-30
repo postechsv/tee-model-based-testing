@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "max_cases": 1,
+  "environment": {
+    "storage_status": [
+      "normal"
+    ]
+  },
+  "binding_policy": {
+    "default": "require-bound",
+    "handle": "require-bound"
+  },
+  "max_api_calls": 2,
+  "candidates": [
+    {
+      "api": "TEE_AllocateOperation",
+      "args": {
+        "algorithm": "TEE_ALG_AES_CBC_NOPAD",
+        "mode": "TEE_MODE_ENCRYPT",
+        "maxKeySize": 128
+      },
+      "bind": {
+        "operation": "op"
+      }
+    },
+    {
+      "api": "TEE_GetOperationInfoMultiple",
+      "args": {
+        "operation": {
+          "ref": "op"
+        },
+        "operationSize": 0
+      }
+    }
+  ]
+}
