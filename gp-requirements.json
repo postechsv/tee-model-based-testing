@@ -31,19 +31,19 @@
     "function_index": 155,
     "obligation_cards": 927,
     "excluded_supporting_records": 26,
-    "directly_structured_cards": 33,
-    "unstructured_cards": 894,
+    "directly_structured_cards": 34,
+    "unstructured_cards": 893,
     "part_counts_pending": true,
     "verified_part_counts": {
       "Panic Reasons": 199,
       "Return Code": 79,
       "Parameters": 12,
-      "Description": 62,
+      "Description": 63,
       "Return Value": 3,
       "Memory Allocation and Size of Objects": 34,
       "Error Handling and Parameter Checking": 30
     },
-    "unresolved_part_count": 508
+    "unresolved_part_count": 507
   },
   "functions": [
     {
@@ -19022,11 +19022,51 @@
             "page": 205,
             "heading": "TEE_DigestExtract",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.3.3",
+            "page": 205,
+            "heading": "Description"
+          },
+          {
+            "section": "6.3.3",
+            "page": 205,
+            "heading": "Return Code"
           }
-        ]
+        ],
+        "part": "Description",
+        "text": "The TEE_DigestExtract function extracts some or all of the digest depending on the size of the hash buffer."
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "fresh initial SHA-256 digest with no input"
+        }
+      ],
+      "arguments": {
+        "operation": "x",
+        "hashLen": "32 or 64 byte output capacity"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "Full extraction of the initial SHA-256 digest succeeds."
+        },
+        {
+          "id": "hash",
+          "kind": "digest_hash_matches_input",
+          "paraphrase": "The returned 32 bytes equal SHA-256 of the empty input."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ],
+      "deviation": "none"
     },
     {
       "id": "GP131-TEE_CipherInit-invalid_init",

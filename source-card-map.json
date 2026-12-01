@@ -18226,7 +18226,7 @@
         ]
       },
       "legacy_semantic_sha256": "ca7226959b0401eaf3a78c71e86cbadb5ad14f8aa7c5e7f18ee2cf262354ca0d",
-      "card_semantic_sha256": "8071b5693c511ea4b40c1dc598a2444d70c1086eb79c260ea756a56f118f9ab5"
+      "card_semantic_sha256": "8294a7a6064d51b5a4bb44191ad18022ed7a90d1c5ff1bfa72c3c9fd7e32f4ee"
     },
     {
       "source_id": "GP131-TEE_DigestExtract-invalid_class",
