@@ -16,6 +16,7 @@ omod MBT-GP-OBJECTIVES is
   pr MBT-TOY-TEST-OPERATION-COPY-UNKEYED .
   pr MBT-DIGEST-SHORT-GOAL .
   pr MBT-DIGEST-FINAL-GOAL .
+  pr MBT-DIGEST-EXTRACT-GOAL .
   pr MBT-RESET-OP-KEYED-GOAL .
   pr MBT-OBJECT-INFO-INITIAL-GOAL .
   pr MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-SHORT .
@@ -367,4 +368,10 @@ omod MBT-GP-OBJECTIVES is
   --- Outside binding: active operationState projection; chunk partition equivalence; empty update; other digest algorithms and long messages; algorithm maximum-length boundary; extracting state and hardware failures.
   --- binding observation probe: 0.
   eq gpTarget("digest-accumulate", "GP131-TEE_DigestUpdate-accumulate", 0, WATCH, ACTOR) = mbtDigestAccumTarget(WATCH) .
+
+  --- Source: GP 1.3.1 section 6.3.3, p. 205, Description; card GP131-TEE_DigestExtract-extract_stream.
+  --- Binding fixture: fresh initial SHA-256 digest and 32/64-byte output capacity.
+  --- Observed projection: SUCCESS, hashLen=32 and exact bytes against independent SHA-256 of empty input.
+  --- Outside binding: DigestUpdate before extraction; shorter successful partial extracts; repeated extraction and exhausted output; XOF streams; extracting state metadata.
+  eq gpTarget("digest-extract", "GP131-TEE_DigestExtract-extract_stream", 0, WATCH, ACTOR) = mbtDigestExtractTarget .
 endom
