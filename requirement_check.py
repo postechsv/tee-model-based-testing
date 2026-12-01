@@ -22,6 +22,7 @@ import copy_material_requirement
 import source_panic_requirement
 import clear_key_requirement
 import digest_accumulate_requirement
+import digest_extract_requirement
 
 CRYPTO_OPS = {"op_alloc", "op_set_key", "op_set_key2", "op_info",
               "op_info_multiple", "op_copy", "op_free"}
@@ -1029,6 +1030,8 @@ REQUIREMENT_ORACLES = {
                             clear_key_requirement.assess_clear_key),
     "digest-accumulate": (_source_validator("GP131-TEE_DigestUpdate-accumulate", "TEE_DigestUpdate", "digest_update"),
                           digest_accumulate_requirement.assess_digest_accumulate),
+    "digest-extract": (_source_validator("GP131-TEE_DigestExtract-extract_stream", "TEE_DigestExtract", "digest_extract"),
+                       digest_extract_requirement.assess_digest_extract),
 }
 
 
@@ -1117,6 +1120,8 @@ SCOPED_POSTCONDITIONS = {
                             "state": "operation_initial_after_clear"},
     "digest-accumulate": {"return": "returns_void",
                           "accumulation": "message_prefix_accumulates_in_call_order"},
+    "digest-extract": {"return": "returns_success",
+                       "hash": "digest_hash_matches_input"},
 }
 
 
