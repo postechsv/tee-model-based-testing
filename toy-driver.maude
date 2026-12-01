@@ -52,6 +52,7 @@ omod MBT-TOY-DRIVER is
   op mbtOperationInfoMultipleShort : ReturnCode? Nat -> MbtObservation [ctor] .
   --- The GP digest bytes are symbolic; the model observer records only length.
   op mbtDigestFinal : ReturnCode? Nat -> MbtObservation [ctor] .
+  op mbtDigestExtract : ReturnCode? Nat -> MbtObservation [ctor] .
   --- Attribute bytes are represented by the existing sizedAttrVal constructor.
   --- Caller-buffer mutation is a tester action, not a GP state transition.
   op mbtAttributeMaterial : ReturnCode? Nat Nat -> MbtObservation [ctor] .
@@ -244,6 +245,9 @@ omod MBT-TOY-DRIVER is
     DigestDoFinal[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)
       # mbtAsData(mbtArgValue("chunk", ARGS))
       # dataSize(mbtAsNat(mbtArgValue("hashLen", ARGS)))] .
+  eq mbtCall(mbtInvoke(DigestExtract, mbtArgs(ARGS), OUTPUT), BINDINGS) =
+    DigestExtract[# mbtResolve(mbtArgValue("operation", ARGS), BINDINGS)
+      # dataSize(mbtAsNat(mbtArgValue("hashLen", ARGS)))] .
 
   --- API-specific extraction exposes defined outputs under their GP names.
   op mbtOutputValues : Call -> MbtArgs .
@@ -332,6 +336,10 @@ omod MBT-TOY-DRIVER is
     mbtDigestFinal(success, mbtDataSize(outputSize(DATA))) .
   eq mbtObserve(DigestDoFinal[# errorShortBuffer # dataSize(BITS)]) =
     mbtDigestFinal(errorShortBuffer, BITS) .
+  eq mbtObserve(DigestExtract[# success # DATA]) =
+    mbtDigestExtract(success, mbtDataSize(outputSize(DATA))) .
+  eq mbtObserve(DigestExtract[# errorShortBuffer # dataSize(BITS)]) =
+    mbtDigestExtract(errorShortBuffer, BITS) .
   eq mbtObserve(GetObjectBufferAttribute[# success # sizedAttrVal(BITS, MATERIAL)]) =
     mbtAttributeMaterial(success, BITS, MATERIAL) .
   eq mbtObserve(API[# RET PARAMS]) = mbtReturned(RET) [owise] .
