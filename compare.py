@@ -24,7 +24,7 @@ OUT_OF_MEMORY = 0xFFFF000C
 SHORT_BUFFER = 0xFFFF0010
 CRYPTO_OPS = {"op_alloc", "op_set_key", "op_set_key2", "op_info",
               "op_info_multiple", "op_copy", "op_free", "op_reset",
-              "digest_update", "digest_final"}
+              "digest_update", "digest_final", "digest_extract"}
 CRYPTO_GOALS = {"operation-key": "op_set_key", "operation-key2": "op_set_key2",
                 "operation-copy": "op_copy"}
 OPS = {"alloc", "info", "restrict", "reset", "free", "populate", "copy_attrs", "get_attr",
@@ -122,15 +122,16 @@ def validate_crypto_step(action: dict, context: str) -> None:
         ref("src_slot")
     elif op == "op_info_multiple" and "operation_size" in action:
         integer(action["operation_size"], f"{context}.operation_size", 256)
-    elif op in {"digest_update", "digest_final"}:
-        data = action.get("data_hex")
-        if (not isinstance(data, str) or len(data) > 128 or len(data) % 2
-                or any(char not in "0123456789abcdef" for char in data)):
-            raise InputError(f"{context}.data_hex: expected canonical 0..64 byte hex")
-        if op == "digest_final":
+    elif op in {"digest_update", "digest_final", "digest_extract"}:
+        if op != "digest_extract":
+            data = action.get("data_hex")
+            if (not isinstance(data, str) or len(data) > 128 or len(data) % 2
+                    or any(char not in "0123456789abcdef" for char in data)):
+                raise InputError(f"{context}.data_hex: expected canonical 0..64 byte hex")
+        if op in {"digest_final", "digest_extract"}:
             integer(action.get("hash_capacity"), f"{context}.hash_capacity", 64)
     if "result_slot" in action:
-        if (op not in {"op_alloc", "op_set_key", "op_set_key2", "op_info_multiple", "digest_final"}
+        if (op not in {"op_alloc", "op_set_key", "op_set_key2", "op_info_multiple", "digest_final", "digest_extract"}
                 or type(action["result_slot"]) is not int or not 0 <= action["result_slot"] < 16):
             raise InputError(f"{context}: invalid result binding for operation API")
 
@@ -176,7 +177,7 @@ def normalize_observation(observation: dict, action: dict, mask: int,
         if result == 0:
             defined.update(normalize_operation_outputs(outputs, True, mask,
                            f"{context}.outputs"))
-    elif (action["op"] == "digest_final" and outcome == "return"
+    elif (action["op"] in {"digest_final", "digest_extract"} and outcome == "return"
           and result in {0, SHORT_BUFFER}):
         defined = {"hashLen": integer(outputs.get("hashLen"),
                    f"{context}.outputs.hashLen", 64)}
@@ -548,7 +549,7 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
                     capture_error = "invocation_transport_error"
                     terminal = True
                     continue
-                if (action["op"] == "digest_final" and row.get("outcome") == "return"
+                if (action["op"] in {"digest_final", "digest_extract"} and row.get("outcome") == "return"
                         and row.get("api_result") == 0):
                     raw_outputs = row.get("outputs")
                     hash_hex = raw_outputs.get("hashHex") if isinstance(raw_outputs, dict) else None
@@ -620,10 +621,10 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
             # of the symbolic Maude trace projection. Keep them out of trace
             # membership while passing the raw public output to that checker.
             oracle_observations = observations
-            if goal in {"digest-short-buffer", "digest-final-hash", "digest-accumulate"}:
+            if goal in {"digest-short-buffer", "digest-final-hash", "digest-accumulate", "digest-extract"}:
                 oracle_observations = copy.deepcopy(observations)
                 for index, item in enumerate(oracle_observations):
-                    if item["op"] != "digest_final" or item["outcome"] != "return":
+                    if item["op"] not in {"digest_final", "digest_extract"} or item["outcome"] != "return":
                         continue
                     raw = records.get((case_id, index), {}).get("outputs", {})
                     if isinstance(raw, dict) and "hashHex" in raw:
@@ -741,7 +742,8 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
                    "generate-key-oversized": "5_6_7_excessive_key_size",
                    "operation-reset-unkeyed": "6_2_5_key_unset",
                    "operation-clear-key": "6_2_6_clear_key",
-                   "digest-accumulate": "6_3_1_accumulate"}[goal]
+                   "digest-accumulate": "6_3_1_accumulate",
+                   "digest-extract": "6_3_3_extract"}[goal]
         report["oracle"] = f"whole_observation_trace_membership_and_independent_GP_{section}_relation"
         report["requirement_coverage"] = {
             "binding_status": "partial_binding",
@@ -761,6 +763,7 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
                       "Compatible AES-CBC operation copy under normal crypto hardware; public state projection only, secret key bytes unbound" if goal == "operation-copy-success" else
                       "Compatible unkeyed AES-CBC copy under normal crypto hardware; defined public metadata excluding unset keySize, keyed destination clearing unbound" if goal == "operation-copy-unkeyed" else
                       "SHA-256 short output buffer followed by same-handle retry; return code, length and final hash projection only" if goal in {"digest-short-buffer", "digest-final-hash"} else
+                      "Initial SHA-256 full-length DigestExtract at 32/64-byte capacity; return, length and independently checked empty-input hash; prior updates and subsequent extraction unbound" if goal == "digest-extract" else
                       "Keyed AES-CBC reset; public metadata projection only, secret key bytes unbound" if goal == "operation-reset-keyed" else
                       "Fresh AES 128/192/256 transient object; six public Info fields and low seven usage bits, handleFlags unbound" if goal in {"object-info-initial", "allocate-initial"} else
                       "AES-CBC/XTS operation; 0/32-byte InfoMultiple SHORT_BUFFER and required size from GP outbuf/layout clauses" if goal == "operation-info-multiple-short" else
