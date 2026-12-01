@@ -39,6 +39,31 @@ GOALS = {
     "operation-key": ("MBT-TOY-TEST-OPERATION-KEY", "reachOperationKey", "mbtOperationKeyTarget"),
     "operation-key2": ("MBT-TOY-TEST-OPERATION-KEY2", "reachOperationKey2", "mbtOperationKey2Target"),
     "operation-copy": ("MBT-TOY-TEST-OPERATION-COPY", "reachOperationCopy", "mbtOperationCopyTarget"),
+    "copy-attributes": ("MBT-TOY-TEST-COPY-ATTRS", "reachCopyAttrs", "mbtCopyAttrsTarget"),
+    "operation-null-noop": ("MBT-TOY-TEST-OPERATION-NULL-NOOP", "reachOperationNull", "mbtOperationNullTarget"),
+    "operation-same-key": ("MBT-TOY-TEST-OPERATION-SAME-KEY", "reachSameKey", "mbtSameKeyTarget"),
+    "operation-copy-incompatible": ("MBT-TOY-TEST-OPERATION-COPY-INCOMPATIBLE", "reachCopyIncompatible", "mbtCopyIncompatibleTarget"),
+    "operation-copy-oversize": ("MBT-TOY-TEST-OPERATION-COPY-OVERSIZE", "reachCopyOversize", "mbtCopyOversizeTarget"),
+    "close-null": ("MBT-TOY-TEST-OBJECT-ADDITIONAL", "reachCloseNull", "mbtCloseNullTarget"),
+    "generate-key": ("MBT-TOY-TEST-OBJECT-ADDITIONAL", "reachGenerateKey", "mbtGenerateKeyTarget"),
+    "operation-info-initial": ("MBT-TOY-TEST-OPERATION-INFO-INITIAL", "reachOperationInfoInitial", "mbtOperationInfoInitialTarget"),
+    "operation-copy-success": ("MBT-TOY-TEST-OPERATION-COPY-SUCCESS", "reachCopySuccess", "mbtCopySuccessTarget"),
+    "operation-copy-unkeyed": ("MBT-TOY-TEST-OPERATION-COPY-UNKEYED", "reachCopyUnkeyed", "mbtCopyUnkeyedTarget"),
+    "digest-short-buffer": ("MBT-DIGEST-SHORT-GOAL", "reachDigestShortBuffer", "mbtDigestShortBufferTarget"),
+    "digest-final-hash": ("MBT-DIGEST-FINAL-GOAL", "reachDigestFinalHash", "mbtDigestFinalHashTarget"),
+    "digest-extract": ("MBT-DIGEST-EXTRACT-GOAL", "reachDigestExtract", "mbtDigestExtractTarget"),
+    "operation-reset-keyed": ("MBT-RESET-OP-KEYED-GOAL", "reachResetOpKeyed", "mbtResetOpKeyedTarget"),
+    "object-info-initial": ("MBT-OBJECT-INFO-INITIAL-GOAL", "reachObjectInfoInitial", "mbtObjectInfoInitialTarget"),
+    "allocate-initial": ("MBT-OBJECT-INFO-INITIAL-GOAL", "reachObjectInfoInitial", "mbtObjectInfoInitialTarget"),
+    "operation-info-multiple-short": ("MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-SHORT", "reachOperationInfoMultipleShort", "mbtOperationInfoMultipleShortTarget"),
+    "operation-info-multiple-full": ("MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-FULL", "reachOperationInfoMultipleFull", "mbtOperationInfoMultipleFullTarget"),
+    "populate-copy": ("MBT-POPULATE-COPY-GOAL", "reachPopulateCopy", "mbtPopulateCopyTarget"),
+    "copy-material-derived": ("MBT-COPY-MATERIAL-GOAL", "reachCopyMaterial", "mbtCopyMaterialTarget"),
+    "generate-key-repeated": ("MBT-SOURCE-GENERATE-REPEATED-GOAL", "reachGenerateRepeated", "mbtGenerateRepeatedTarget"),
+    "generate-key-oversized": ("MBT-SOURCE-GENERATE-OVERSIZED-GOAL", "reachGenerateOversized", "mbtGenerateOversizedTarget"),
+    "operation-reset-unkeyed": ("MBT-SOURCE-RESET-UNKEYED-GOAL", "reachResetUnkeyed", "mbtResetUnkeyedTarget"),
+    "operation-clear-key": ("MBT-CLEAR-KEY-GOAL", "reachClearKey", "mbtCKTarget"),
+    "digest-accumulate": ("MBT-DIGEST-ACCUMULATE-GOAL", "reachDigestAccum", "mbtDigestAccumTarget"),
 }
 
 # Explicitly reviewed semantic bindings, not a natural-language parser. A change
@@ -180,6 +205,29 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
         "  pr MBT-REQ-OBJECTIVE .",
         "  pr MBT-TOY-TEST-POPULATE-LIFECYCLE .",
         "  pr MBT-TOY-TEST-POPULATE-TWICE .",
+        "  pr MBT-TOY-TEST-COPY-ATTRS .",
+        "  pr MBT-TOY-TEST-OPERATION-NULL-NOOP .",
+        "  pr MBT-TOY-TEST-OPERATION-SAME-KEY .",
+        "  pr MBT-TOY-TEST-OPERATION-COPY-INCOMPATIBLE .",
+        "  pr MBT-TOY-TEST-OPERATION-COPY-OVERSIZE .",
+        "  pr MBT-TOY-TEST-OBJECT-ADDITIONAL .",
+        "  pr MBT-TOY-TEST-OPERATION-INFO-INITIAL .",
+        "  pr MBT-TOY-TEST-OPERATION-COPY-SUCCESS .",
+        "  pr MBT-TOY-TEST-OPERATION-COPY-UNKEYED .",
+        "  pr MBT-DIGEST-SHORT-GOAL .",
+        "  pr MBT-DIGEST-FINAL-GOAL .",
+        "  pr MBT-DIGEST-EXTRACT-GOAL .",
+        "  pr MBT-RESET-OP-KEYED-GOAL .",
+        "  pr MBT-OBJECT-INFO-INITIAL-GOAL .",
+        "  pr MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-SHORT .",
+        "  pr MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-FULL .",
+        "  pr MBT-POPULATE-COPY-GOAL .",
+        "  pr MBT-COPY-MATERIAL-GOAL .",
+        "  pr MBT-SOURCE-GENERATE-REPEATED-GOAL .",
+        "  pr MBT-SOURCE-GENERATE-OVERSIZED-GOAL .",
+        "  pr MBT-SOURCE-RESET-UNKEYED-GOAL .",
+        "  pr MBT-CLEAR-KEY-GOAL .",
+        "  pr MBT-DIGEST-ACCUMULATE-GOAL .",
         "  op gpTarget : String String Nat Int Int -> Prop .",
         "  op gpObjective : String String Nat Int Int -> Formula .",
         "  vars GOAL ID : String .",
@@ -203,7 +251,7 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
         bits = params.get("usage_bits", [0])
         if not isinstance(bits, list) or not bits or any(type(bit) is not int for bit in bits):
             raise model_adapter.ModelError(f"invalid usage-bit variants: {ident}")
-        if goal == "object-independence":
+        if goal in {"object-independence", "copy-material-derived"}:
             if not all(anchor in cards for anchor in binding.get("anchor_card_ids", [])):
                 raise model_adapter.ModelError(f"missing derived objective anchor: {ident}")
         elif card is not None:
@@ -212,6 +260,30 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
                 "usage-reset": "TEE_ResetTransientObject",
                 "populate-lifecycle": "TEE_ResetTransientObject",
                 "populate-twice": "TEE_PopulateTransientObject",
+                "copy-attributes": "TEE_CopyObjectAttributes1",
+                "operation-null-noop": "TEE_FreeOperation",
+                "operation-same-key": "TEE_SetOperationKey2",
+                "operation-copy-incompatible": "TEE_CopyOperation",
+                "operation-copy-oversize": "TEE_CopyOperation",
+                "close-null": "TEE_CloseObject",
+                "generate-key": "TEE_GenerateKey",
+                "operation-info-initial": "TEE_GetOperationInfo",
+                "operation-copy-success": "TEE_CopyOperation",
+                "operation-copy-unkeyed": "TEE_CopyOperation",
+                "digest-short-buffer": "TEE_DigestDoFinal",
+                "digest-final-hash": "TEE_DigestDoFinal",
+                "digest-extract": "TEE_DigestExtract",
+                "operation-reset-keyed": "TEE_ResetOperation",
+                "object-info-initial": "TEE_GetObjectInfo1",
+                "allocate-initial": "TEE_AllocateTransientObject",
+                "operation-info-multiple-short": "TEE_GetOperationInfoMultiple",
+                "operation-info-multiple-full": "TEE_GetOperationInfoMultiple",
+                "populate-copy": "TEE_PopulateTransientObject",
+                "generate-key-repeated": "TEE_GenerateKey",
+                "generate-key-oversized": "TEE_GenerateKey",
+                "operation-reset-unkeyed": "TEE_ResetOperation",
+                "operation-clear-key": "TEE_SetOperationKey",
+                "digest-accumulate": "TEE_DigestUpdate",
             }.get(goal)
             if expected and card["function"] != expected:
                 raise model_adapter.ModelError(f"card/API mismatch: {ident}")
@@ -243,6 +315,63 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
                 term = f"mbtPopulateLifecycleTarget(WATCH, {bit})"
             elif goal == "populate-twice":
                 term = "mbtPopulateTwiceTarget(WATCH)"
+            elif goal == "copy-attributes":
+                branch = params.get("branch")
+                if branch not in {"success", "source_uninitialized", "destination_initialized"}:
+                    raise model_adapter.ModelError(f"unsupported CopyObjectAttributes1 branch: {ident}")
+                term = f'mbtCopyAttrsTarget("{branch}", WATCH, ACTOR)'
+            elif goal == "operation-null-noop":
+                if card["arguments"].get("operation", object()) is not None:
+                    raise model_adapter.ModelError(f"NULL operation card does not specify NULL: {ident}")
+                term = "mbtOperationNullTarget(WATCH)"
+            elif goal == "operation-same-key":
+                term = "mbtSameKeyTarget(WATCH, ACTOR)"
+            elif goal == "operation-copy-incompatible":
+                if params.get("reason") != "mode_mismatch":
+                    raise model_adapter.ModelError(f"unsupported CopyOperation partition: {ident}")
+                term = "mbtCopyIncompatibleTarget(WATCH, ACTOR)"
+            elif goal == "operation-copy-oversize":
+                if params.get("reason") != "source_key_exceeds_destination_max":
+                    raise model_adapter.ModelError(f"unsupported CopyOperation partition: {ident}")
+                term = "mbtCopyOversizeTarget(WATCH, ACTOR)"
+            elif goal == "close-null":
+                term = "mbtCloseNullTarget(WATCH)"
+            elif goal == "generate-key":
+                term = "mbtGenerateKeyTarget(WATCH)"
+            elif goal == "operation-info-initial":
+                term = "mbtOperationInfoInitialTarget(WATCH)"
+            elif goal == "operation-copy-success":
+                term = "mbtCopySuccessTarget(WATCH, ACTOR)"
+            elif goal == "operation-copy-unkeyed":
+                term = "mbtCopyUnkeyedTarget(WATCH, ACTOR)"
+            elif goal == "digest-short-buffer":
+                term = "mbtDigestShortBufferTarget"
+            elif goal == "digest-final-hash":
+                term = "mbtDigestFinalHashTarget"
+            elif goal == "digest-extract":
+                term = "mbtDigestExtractTarget"
+            elif goal == "operation-reset-keyed":
+                term = "mbtResetOpKeyedTarget(WATCH)"
+            elif goal in {"object-info-initial", "allocate-initial"}:
+                term = "mbtObjectInfoInitialTarget(WATCH)"
+            elif goal == "operation-info-multiple-short":
+                term = "mbtOperationInfoMultipleShortTarget(WATCH)"
+            elif goal == "operation-info-multiple-full":
+                term = "mbtOperationInfoMultipleFullTarget(WATCH)"
+            elif goal == "populate-copy":
+                term = "mbtPopulateCopyTarget(WATCH)"
+            elif goal == "copy-material-derived":
+                term = "mbtCopyMaterialTarget(ACTOR, WATCH)"
+            elif goal == "generate-key-repeated":
+                term = "mbtGenerateRepeatedTarget(WATCH)"
+            elif goal == "generate-key-oversized":
+                term = "mbtGenerateOversizedTarget(WATCH)"
+            elif goal == "operation-reset-unkeyed":
+                term = "mbtResetUnkeyedTarget(WATCH)"
+            elif goal == "operation-clear-key":
+                term = "mbtCKTarget(ACTOR, WATCH)"
+            elif goal == "digest-accumulate":
+                term = "mbtDigestAccumTarget(WATCH)"
             else:
                 raise model_adapter.ModelError(f"unsupported objective binding goal: {goal}")
             lines.append(f'  eq gpTarget("{goal}", "{ident}", {bit}, WATCH, ACTOR) = {term} .')
@@ -399,6 +528,423 @@ def compile_contract_requirement(catalog_path: Path, goal: str, source_case_id: 
             "exercise": "two independently allocated live bindings; pre-Info of watched object with bit clear; actor call; raw post-Info or early abnormal response",
             "assertion": "actor call has its normal return form and leaves watched metadata unchanged",
             "source_case_coverage": "derived projected independence only; actor post-state, key material and full API obligations remain separate"}
+
+
+COPY_ATTRIBUTE_BRANCHES = {
+    "GP131-TEE_CopyObjectAttributes1-copy_attributes_and_usage": "success",
+    "GP131-TEE_CopyObjectAttributes1-source_uninitialized": "source_uninitialized",
+    "GP131-TEE_CopyObjectAttributes1-destination_initialized": "destination_initialized",
+}
+OPERATION_NULL_CARD = "GP131-TEE_FreeOperation-null_noop"
+SAME_KEY_CARD = "GP131-TEE_SetOperationKey2-same_object"
+COPY_OPERATION_INCOMPATIBLE_CARD = "GP131-TEE_CopyOperation-incompatible_handles"
+MODEL_FREE_CARD_BY_GOAL = {
+    "close-null": "GP131-TEE_CloseObject-null_noop",
+    "generate-key": "GP131-TEE_GenerateKey-random_material_initializes",
+    "operation-info-initial": "GP131-TEE_GetOperationInfo-describe",
+    "operation-copy-success": "GP131-TEE_CopyOperation-copy_state_and_keys",
+    "operation-copy-unkeyed": "GP131-TEE_CopyOperation-copy_state_and_keys",
+    "digest-short-buffer": "GP131-TEE_DigestDoFinal-short_nonxof",
+    "digest-final-hash": "GP131-TEE_DigestDoFinal-final_hash",
+    "digest-extract": "GP131-TEE_DigestExtract-extract_stream",
+    "operation-reset-keyed": "GP131-TEE_ResetOperation-reset_preserves_keys",
+    "object-info-initial": "GP131-TEE_GetObjectInfo1-transient_information",
+    "allocate-initial": "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+    "operation-info-multiple-short": "GP131-TEE_GetOperationInfoMultiple-short_structure",
+    "operation-info-multiple-full": "GP131-TEE_GetOperationInfoMultiple-describe_all_keys",
+    "populate-copy": "GP131-TEE_PopulateTransientObject-populate_copies_material",
+    "operation-clear-key": "GP131-TEE_SetOperationKey-clear_key",
+    "digest-accumulate": "GP131-TEE_DigestUpdate-accumulate",
+}
+
+COPY_MATERIAL_DERIVED = "DERIVED-GP131-TEE_CopyObjectAttributes1-material_after_source_free"
+COPY_MATERIAL_ANCHORS = [
+    "GP131-TEE_CopyObjectAttributes1-copy_independent_material",
+    "GP131-TEE_PopulateTransientObject-populate_copies_material",
+]
+
+
+def compile_copy_material_derived(catalog_path: Path, source_case_id: str | None,
+                                  inputs: dict[int, dict], names: dict[str, int],
+                                  policy: dict, source_name: str | None,
+                                  destination_name: str | None) -> dict:
+    """A scoped inference from GP §5.6.6 and §5.6.4, not source-card completion."""
+    if source_case_id != COPY_MATERIAL_DERIVED:
+        raise model_adapter.ModelError("copy-material-derived needs its reviewed derived ID")
+    if (policy.get("handle") != "require-bound" or
+            not isinstance(source_name, str) or source_name not in names or
+            not isinstance(destination_name, str) or destination_name not in names or
+            source_name == destination_name):
+        raise model_adapter.ModelError("copy-material-derived needs distinct bound source/destination")
+    source_slot, destination_slot = names[source_name], names[destination_name]
+    if len(inputs) != 6 or {step["op"] for step in inputs.values()} != {
+            "alloc", "populate", "copy_attrs", "free", "get_attr"}:
+        raise model_adapter.ModelError("copy-material-derived requires six reviewed API candidates")
+    has = lambda op, slot: any(step["op"] == op and step.get("slot") == slot
+                               for step in inputs.values())
+    if (not has("alloc", source_slot) or not has("alloc", destination_slot)
+            or not has("populate", source_slot) or not has("free", source_slot)
+            or not has("get_attr", destination_slot)
+            or not any(step["op"] == "copy_attrs" and step["slot"] == destination_slot
+                       and step["src_slot"] == source_slot for step in inputs.values())):
+        raise model_adapter.ModelError("copy-material-derived fixture lacks required source/destination calls")
+    catalog = json.loads(catalog_path.read_text(), object_pairs_hook=unique_object)
+    mapping = json.loads(catalog_path.with_name("source-card-map.json").read_text(),
+                         object_pairs_hook=unique_object)
+    cards = {card["id"]: card for card in catalog["cards"]}
+    records = {record["source_id"]: record for record in mapping["records"]}
+    if any(anchor not in cards or anchor not in records for anchor in COPY_MATERIAL_ANCHORS):
+        raise model_adapter.ModelError("derived GP premise cards are missing")
+    return {
+        "status": "partial_binding", "template": "derived_relation",
+        "api": "TEE_CopyObjectAttributes1", "instance_id": COPY_MATERIAL_DERIVED,
+        "source_case_id": COPY_MATERIAL_DERIVED,
+        "source_case_ids": COPY_MATERIAL_ANCHORS,
+        "source_semantic_hashes": {
+            anchor: records[anchor]["legacy_semantic_sha256"]
+            for anchor in COPY_MATERIAL_ANCHORS},
+        "catalog_file": str(catalog_path.resolve()),
+        "catalog_sha256": hashlib.sha256(catalog_path.read_bytes()).hexdigest(),
+        "actor_slot": source_slot, "actor_binding": source_name,
+        "watched_slot": destination_slot, "watched_binding": destination_name,
+        "scope": {
+            "fixture": "initialized AES-128 source copied into uninitialized AES-128 destination, then source freed",
+            "observed_projection": "Copy SUCCESS and destination GetObjectBufferAttribute exact original 16-byte SECRET_VALUE after source free",
+            "inference": "GP §5.6.6 destination effect equals Populate using source attributes; GP §5.6.4 Populate copies attributes",
+            "not_covered": ["full unstructured CopyObjectAttributes1 material card",
+                            "other object types", "persistent source", "other source mutations"],
+        },
+    }
+SOURCE_PANIC_CARD_BY_GOAL = {
+    "generate-key-repeated": "GP131-TEE_GenerateKey-not_uninitialized_transient",
+    "generate-key-oversized": "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize",
+    "operation-reset-unkeyed": "GP131-TEE_ResetOperation-invalid_or_key_unset",
+}
+
+
+def compile_model_free_requirement(catalog_path: Path, goal: str,
+                                   source_case_id: str | None,
+                                   inputs: dict[int, dict], names: dict[str, int],
+                                   policy: dict, actor_name: str | None,
+                                   watched_name: str | None) -> dict:
+    """Bind a PDF-reviewed clause to a finite, public-observation fixture.
+
+    The GP card supplies the contract. The Maude target merely selects calls;
+    correctness is checked independently on the actual OP-TEE observations.
+    """
+    catalog = json.loads(catalog_path.read_text(), object_pairs_hook=unique_object)
+    mapping = json.loads(catalog_path.with_name("source-card-map.json").read_text(),
+                         object_pairs_hook=unique_object)
+    cards = {item["id"]: item for item in catalog["cards"]}
+    records = {item["source_id"]: item for item in mapping["records"]}
+    if source_case_id not in cards or source_case_id not in records:
+        raise model_adapter.ModelError("unreviewed source-backed card")
+    card, record = cards[source_case_id], records[source_case_id]
+    if card.get("formalized") is not True or record.get("collection") != "cards":
+        raise model_adapter.ModelError("selected GP card has not been structured")
+    if policy.get("handle") != "require-bound":
+        raise model_adapter.ModelError(f"{goal} requires handle=require-bound")
+
+    base = {
+        "status": "partial_binding", "template": record["template_ref"],
+        "api": card["function"], "instance_id": record["instance_id"],
+        "source_case_id": source_case_id,
+        "case_semantic_sha256": record["legacy_semantic_sha256"],
+        "catalog_file": str(catalog_path.resolve()),
+        "catalog_sha256": hashlib.sha256(catalog_path.read_bytes()).hexdigest(),
+        "source": card["source"],
+    }
+    if goal == "copy-attributes":
+        branch = COPY_ATTRIBUTE_BRANCHES.get(source_case_id)
+        if branch is None or card["function"] != "TEE_CopyObjectAttributes1":
+            raise model_adapter.ModelError("CopyObjectAttributes1 needs one reviewed branch card")
+        if (not isinstance(actor_name, str) or not isinstance(watched_name, str)
+                or actor_name == watched_name or actor_name not in names
+                or watched_name not in names):
+            raise model_adapter.ModelError("copy-attributes needs distinct --actor-binding dest and --watch-binding src")
+        dest, source = names[actor_name], names[watched_name]
+        if not all(any(action["op"] == "alloc" and action["slot"] == slot
+                       for action in inputs.values()) for slot in (dest, source)):
+            raise model_adapter.ModelError("CopyObjectAttributes1 requires both allocated object bindings")
+        if not any(action["op"] == "copy_attrs" and action["slot"] == dest
+                   and action["src_slot"] == source for action in inputs.values()):
+            raise model_adapter.ModelError("Profile lacks selected CopyObjectAttributes1 call")
+        if any(action["op"] not in {"alloc", "info", "restrict", "reset", "free", "populate", "copy_attrs"}
+               for action in inputs.values()):
+            raise model_adapter.ModelError("copy-attributes fixture permits only object APIs")
+        return {**base, "branch": branch, "source_slot": source,
+                "dest_slot": dest, "watched_slot": source, "actor_slot": dest,
+                "source_binding": watched_name, "dest_binding": actor_name,
+                "scope": {"fixture": "two distinct AES transient objects in normal storage",
+                          "observed_projection": "Copy response, TA terminal status, and public object info",
+                          "not_covered": ["secret attribute byte equality", "non-AES compatible subtypes",
+                                          "persistent source", "storage faults", "attribute independence"]}}
+    if goal == "operation-null-noop":
+        if (source_case_id != OPERATION_NULL_CARD
+                or card["function"] != "TEE_FreeOperation"
+                or actor_name is not None or not isinstance(watched_name, str)
+                or watched_name not in names):
+            raise model_adapter.ModelError("operation-null-noop requires FreeOperation card and --watch-binding")
+        watch = names[watched_name]
+        if (not any(action["op"] == "op_alloc" and action["slot"] == watch for action in inputs.values())
+                or not any(action["op"] == "op_info" and action["slot"] == watch for action in inputs.values())
+                or not any(action["op"] == "op_free" and action["slot"] == -1 for action in inputs.values())):
+            raise model_adapter.ModelError("Profile needs operation allocation, Info and FreeOperation(NULL)")
+        if any(action["op"] not in {"op_alloc", "op_info", "op_free"} for action in inputs.values()):
+            raise model_adapter.ModelError("operation-null-noop fixture permits only operation lifecycle APIs")
+        return {**base, "watched_slot": watch, "watched_binding": watched_name,
+                "scope": {"fixture": "one live AES operation in normal environment",
+                          "observed_projection": "void return and GP-defined public GetOperationInfo fields; unset AES-CBC keySize excluded",
+                          "not_covered": ["private allocation state", "unobserved global state",
+                                          "unset AES-CBC keySize is unspecified"]}}
+    if goal == "operation-same-key":
+        if (source_case_id != SAME_KEY_CARD or card["function"] != "TEE_SetOperationKey2"
+                or not isinstance(watched_name, str) or not isinstance(actor_name, str)
+                or watched_name not in names or actor_name not in names):
+            raise model_adapter.ModelError("operation-same-key requires an XTS operation and one key binding")
+        watch, key = names[watched_name], names[actor_name]
+        if (not any(action["op"] == "op_alloc" and action["slot"] == watch
+                    and action["algorithm"] == 0x10000410 and action["bits"] == 256
+                    for action in inputs.values())
+                or not any(action["op"] == "alloc" and action["slot"] == key
+                           and action["bits"] == 128 for action in inputs.values())
+                or not any(action["op"] == "populate" and action["slot"] == key
+                           for action in inputs.values())
+                or not any(action["op"] == "op_set_key2" and action["slot"] == watch
+                           and action["key1_slot"] == key and action["key2_slot"] == key
+                           for action in inputs.values())):
+            raise model_adapter.ModelError("Profile lacks reviewed populated same-object XTS fixture")
+        return {**base, "watched_slot": watch, "actor_slot": key,
+                "watched_binding": watched_name, "actor_binding": actor_name,
+                "scope": {"fixture": "AES-XTS-256 operation and one initialized AES-128 object used twice",
+                          "observed_projection": "SetOperationKey2 raw TEE_ERROR_SECURITY return",
+                          "not_covered": ["distinct equal-material keys", "SM2_KEP", "backward-compatible pre-v1.2 TAs"]}}
+    if goal in {"operation-copy-incompatible", "operation-copy-oversize"}:
+        if (source_case_id != COPY_OPERATION_INCOMPATIBLE_CARD
+                or card["function"] != "TEE_CopyOperation"
+                or not isinstance(watched_name, str) or not isinstance(actor_name, str)
+                or watched_name not in names or actor_name not in names
+                or watched_name == actor_name):
+            raise model_adapter.ModelError("CopyOperation incompatibility requires dst/source bindings")
+        dst, src = names[watched_name], names[actor_name]
+        dst_ops = [action for action in inputs.values()
+                   if action["op"] == "op_alloc" and action["slot"] == dst]
+        src_ops = [action for action in inputs.values()
+                   if action["op"] == "op_alloc" and action["slot"] == src]
+        if (not dst_ops or not src_ops
+                or not any(action["op"] == "op_copy" and action["slot"] == dst
+                           and action["src_slot"] == src for action in inputs.values())):
+            raise model_adapter.ModelError("Profile lacks two allocated operations and selected CopyOperation")
+        if goal == "operation-copy-incompatible":
+            if not any(d["algorithm"] == s["algorithm"] == 0x10000110
+                       and d["bits"] == s["bits"] == 128 and d["mode"] != s["mode"]
+                       for d in dst_ops for s in src_ops):
+                raise model_adapter.ModelError("mode-mismatch fixture needs opposite AES-CBC modes")
+            reason = "mode_mismatch"
+        else:
+            if (not any(d["algorithm"] == s["algorithm"] == 0x10000110
+                        and d["mode"] == s["mode"] and d["bits"] == 128 and s["bits"] == 256
+                        for d in dst_ops for s in src_ops)
+                    or not any(action["op"] == "op_set_key" and action["slot"] == src
+                               for action in inputs.values())):
+                raise model_adapter.ModelError("oversize fixture needs keyed 256-bit source and 128-bit destination")
+            reason = "source_key_exceeds_destination_max"
+        return {**base, "watched_slot": dst, "actor_slot": src,
+                "watched_binding": watched_name, "actor_binding": actor_name,
+                "reason": reason,
+                "scope": {"fixture": f"two live AES-CBC operations with {reason}",
+                          "observed_projection": "raw CopyOperation TA terminal event",
+                          "not_covered": ["other incompatible algorithms", "cryptographic hardware failures"]}}
+    if goal in SOURCE_PANIC_CARD_BY_GOAL:
+        if source_case_id != SOURCE_PANIC_CARD_BY_GOAL[goal] or actor_name is not None:
+            raise model_adapter.ModelError(f"{goal}: wrong GP card or unexpected actor binding")
+        if not isinstance(watched_name, str) or watched_name not in names:
+            raise model_adapter.ModelError(f"{goal}: --watch-binding must name the live output")
+        watch = names[watched_name]
+        if goal == "generate-key-repeated":
+            valid = (any(a["op"] == "alloc" and a["slot"] == watch
+                         and a["object_type"] == model_adapter.AES_TYPE and a["bits"] == 128
+                         for a in inputs.values())
+                     and any(a["op"] == "generate_key" and a["slot"] == watch
+                             and a["bits"] == 128 for a in inputs.values())
+                     and {a["op"] for a in inputs.values()} <= {"alloc", "generate_key"})
+        elif goal == "generate-key-oversized":
+            valid = (any(a["op"] == "alloc" and a["slot"] == watch
+                         and a["object_type"] == model_adapter.AES_TYPE and a["bits"] == 128
+                         for a in inputs.values())
+                     and any(a["op"] == "generate_key" and a["slot"] == watch
+                             and a["bits"] == 256 for a in inputs.values())
+                     and {a["op"] for a in inputs.values()} <= {"alloc", "generate_key"})
+        elif goal == "operation-reset-unkeyed":
+            valid = (any(a["op"] == "op_alloc" and a["slot"] == watch
+                         and a["algorithm"] == 0x10000110 and a["mode"] == 0
+                         and a["bits"] == 128 for a in inputs.values())
+                     and any(a["op"] == "op_reset" and a["slot"] == watch
+                             for a in inputs.values())
+                     and {a["op"] for a in inputs.values()} <= {"op_alloc", "op_reset"})
+        if not valid:
+            raise model_adapter.ModelError(f"{goal}: Profile lacks the isolated GP fixture")
+        registry = json.loads(catalog_path.with_name("objective-bindings.json").read_text(),
+                              object_pairs_hook=unique_object)
+        matches = [item for item in registry["bindings"]
+                   if item.get("goal_family") == goal and item.get("card_id") == source_case_id]
+        if len(matches) != 1 or not isinstance(matches[0].get("scope"), dict):
+            raise model_adapter.ModelError(f"{goal}: missing reviewed objective scope")
+        return {**base, "watched_slot": watch, "watched_binding": watched_name,
+                "scope": matches[0]["scope"]}
+    if goal in {"operation-clear-key", "digest-accumulate"}:
+        if source_case_id != MODEL_FREE_CARD_BY_GOAL[goal]:
+            raise model_adapter.ModelError(f"{goal}: wrong GP source card")
+        if not isinstance(watched_name, str) or watched_name not in names:
+            raise model_adapter.ModelError(f"{goal}: watched operation binding required")
+        watch = names[watched_name]
+        actor = None
+        if goal == "operation-clear-key":
+            if (not isinstance(actor_name, str) or actor_name not in names
+                    or actor_name == watched_name):
+                raise model_adapter.ModelError("operation-clear-key: distinct key binding required")
+            actor = names[actor_name]
+            valid = (
+                len(inputs) == 6 and
+                {a["op"] for a in inputs.values()} ==
+                    {"alloc", "populate", "op_alloc", "op_set_key", "op_info_multiple"} and
+                any(a["op"] == "alloc" and a["slot"] == actor and
+                    a["object_type"] == model_adapter.AES_TYPE and a["bits"] == 128
+                    for a in inputs.values()) and
+                any(a["op"] == "populate" and a["slot"] == actor and
+                    len(bytes.fromhex(a["key_hex"])) == 16 for a in inputs.values()) and
+                any(a["op"] == "op_alloc" and a["slot"] == watch and
+                    a["algorithm"] == 0x10000110 and a["mode"] == 0 and
+                    a["bits"] == 128 for a in inputs.values()) and
+                {a["key_slot"] for a in inputs.values()
+                 if a["op"] == "op_set_key" and a["slot"] == watch} == {actor, -1} and
+                any(a["op"] == "op_info_multiple" and a["slot"] == watch and
+                    a.get("operation_size") == 40 for a in inputs.values()))
+        else:
+            if actor_name is not None:
+                raise model_adapter.ModelError("digest-accumulate: actor binding is not used")
+            valid = (
+                len(inputs) == 4 and
+                any(a["op"] == "op_alloc" and a["slot"] == watch and
+                    a["algorithm"] == 0x50000004 and a["mode"] == 5 and
+                    a["bits"] == 0 for a in inputs.values()) and
+                {a["data_hex"] for a in inputs.values()
+                 if a["op"] == "digest_update" and a["slot"] == watch} ==
+                    {"6162", "6364"} and
+                any(a["op"] == "digest_final" and a["slot"] == watch and
+                    a["data_hex"] == "" and a["hash_capacity"] == 32
+                    for a in inputs.values()) and
+                {a["op"] for a in inputs.values()} ==
+                    {"op_alloc", "digest_update", "digest_final"})
+        if not valid:
+            raise model_adapter.ModelError(f"{goal}: Profile lacks the reviewed GP fixture")
+        registry = json.loads(catalog_path.with_name("objective-bindings.json").read_text(),
+                              object_pairs_hook=unique_object)
+        matches = [item for item in registry["bindings"]
+                   if item.get("goal_family") == goal and item.get("card_id") == source_case_id]
+        if len(matches) != 1 or not isinstance(matches[0].get("scope"), dict):
+            raise model_adapter.ModelError(f"{goal}: missing reviewed objective scope")
+        return {**base, "watched_slot": watch, "watched_binding": watched_name,
+                **({"actor_slot": actor, "actor_binding": actor_name}
+                   if actor is not None else {}), "scope": matches[0]["scope"]}
+    if goal in MODEL_FREE_CARD_BY_GOAL:
+        if source_case_id != MODEL_FREE_CARD_BY_GOAL[goal]:
+            raise model_adapter.ModelError(f"{goal}: wrong reviewed GP card")
+        if not isinstance(watched_name, str) or watched_name not in names:
+            raise model_adapter.ModelError(f"{goal}: --watch-binding must name a profile handle")
+        watch = names[watched_name]
+        actor = None
+        if goal in {"operation-copy-success", "operation-copy-unkeyed"}:
+            if (not isinstance(actor_name, str) or actor_name not in names
+                    or actor_name == watched_name):
+                raise model_adapter.ModelError(f"{goal}: distinct --actor-binding required")
+            actor = names[actor_name]
+        elif actor_name is not None:
+            raise model_adapter.ModelError(f"{goal}: --actor-binding is not used")
+        has = lambda op, slot: any(a["op"] == op and a.get("slot") == slot for a in inputs.values())
+        if goal == "close-null":
+            valid = has("alloc", watch) and has("info", watch) and has("close_object", -1)
+        elif goal == "generate-key":
+            valid = (any(a["op"] == "alloc" and a["slot"] == watch
+                         and a["object_type"] == model_adapter.AES_TYPE and a["bits"] == 128
+                         for a in inputs.values())
+                     and any(a["op"] == "generate_key" and a["slot"] == watch
+                             and a["bits"] == 128 for a in inputs.values()))
+        elif goal == "operation-info-initial":
+            valid = has("op_alloc", watch) and has("op_info", watch)
+        elif goal == "operation-info-multiple-short":
+            valid = (has("op_alloc", watch) and any(a["op"] == "op_info_multiple"
+                     and a["slot"] == watch and a.get("operation_size") in {0, 32}
+                     for a in inputs.values()))
+        elif goal == "operation-info-multiple-full":
+            valid = (has("op_alloc", watch) and any(a["op"] == "op_info_multiple"
+                     and a["slot"] == watch and a.get("operation_size") in {40, 48}
+                     for a in inputs.values()))
+        elif goal in {"object-info-initial", "allocate-initial"}:
+            valid = (has("info", watch) and
+                     any(a["op"] == "alloc" and a["slot"] == watch
+                         and a["object_type"] == model_adapter.AES_TYPE
+                         and a["bits"] in {128, 192, 256} for a in inputs.values()))
+        elif goal in {"operation-copy-success", "operation-copy-unkeyed"}:
+            op_allocs = [a for a in inputs.values() if a["op"] == "op_alloc"
+                         and a["slot"] in {watch, actor}]
+            valid = (len({a["slot"] for a in op_allocs}) == 2
+                     and has("op_info", watch) and has("op_info", actor)
+                     and (goal == "operation-copy-unkeyed" or has("op_set_key", actor))
+                     and any(a["op"] == "op_copy" and a["slot"] == watch
+                             and a["src_slot"] == actor for a in inputs.values()))
+        elif goal in {"digest-short-buffer", "digest-final-hash"}:
+            valid = (any(a["op"] == "op_alloc" and a["slot"] == watch
+                         and a["algorithm"] == 0x50000004 and a["mode"] == 5
+                         for a in inputs.values())
+                     and any(a["op"] == "digest_final" and a["slot"] == watch
+                             and a["hash_capacity"] < 32 for a in inputs.values())
+                     and any(a["op"] == "digest_final" and a["slot"] == watch
+                             and a["hash_capacity"] >= 32 for a in inputs.values()))
+        elif goal == "digest-extract":
+            valid = (any(a["op"] == "op_alloc" and a["slot"] == watch
+                         and a["algorithm"] == 0x50000004 and a["mode"] == 5
+                         and a["bits"] == 0 for a in inputs.values())
+                     and any(a["op"] == "digest_extract" and a["slot"] == watch
+                             and a["hash_capacity"] in {32, 64} for a in inputs.values())
+                     and {a["op"] for a in inputs.values()} <=
+                         {"op_alloc", "digest_extract"})
+        elif goal == "populate-copy":
+            valid = (any(a["op"] == "alloc" and a["slot"] == watch
+                         and a["object_type"] == model_adapter.AES_TYPE and a["bits"] == 128
+                         for a in inputs.values())
+                     and any(a["op"] == "populate" and a["slot"] == watch
+                             and a.get("source_action") == "overwrite_release"
+                             and len(bytes.fromhex(a["key_hex"])) == 16
+                             for a in inputs.values())
+                     and any(a["op"] == "get_attr" and a["slot"] == watch
+                             and a.get("attribute_id") == 0xC0000000
+                             for a in inputs.values()))
+        else:
+            valid = (has("op_alloc", watch) and has("op_set_key", watch)
+                     and has("op_info", watch) and has("op_reset", watch))
+        if not valid:
+            raise model_adapter.ModelError(f"{goal}: Profile lacks the reviewed public fixture")
+        scope = {
+            "close-null": ("live AES-128 object and NULL Close", "void return and six public object-info fields", ["private global state"]),
+            "generate-key": ("fresh AES-128 object and keySize 128", "GenerateKey return only", ["random key bytes", "post-generation symbolic object size"]),
+            "operation-info-initial": ("fresh AES-CBC or AES-XTS operation", "defined GetOperationInfo allocation/class/usage/flag fields and AES-XTS multi-key keySize=0", ["undefined cipher digestLength", "unset AES-CBC single-key keySize", "non-AES algorithms"]),
+            "operation-copy-success": ("compatible keyed AES-CBC operations", "void return and defined operation metadata", ["secret key-byte equality"]),
+            "operation-copy-unkeyed": ("compatible unkeyed AES-CBC operations", "void return and defined operation metadata excluding unset single-key GetOperationInfo.keySize", ["key material copy", "clearing a previously keyed destination", "unset AES-CBC keySize"]),
+            "digest-short-buffer": ("SHA-256 with short capacity and sufficient retry", "SHORT_BUFFER, required length and retry", ["other digest algorithms"]),
+            "digest-final-hash": ("SHA-256 with short capacity and sufficient retry", "success and independent SHA-256 bytes", ["post-final reset state"]),
+            "digest-extract": ("initial SHA-256 operation and 32/64-byte output buffer", "SUCCESS, hashLen and exact SHA-256 of empty input", ["prior Update", "subsequent extraction", "extracting state metadata", "other digest algorithms"]),
+            "operation-reset-keyed": ("keyed AES-CBC operation", "void reset and defined public operation metadata", ["secret key-byte equality"]),
+            "object-info-initial": ("fresh AES transient object", "six public object-info fields and low seven usage bits", ["handleFlags", "high usage bits"]),
+            "allocate-initial": ("fresh AES transient object", "allocation success, objectSize zero and low seven usage bits", ["handleFlags", "high usage bits"]),
+            "operation-info-multiple-short": ("fresh AES-CBC or AES-XTS operation and output capacity 0 or 32", "SHORT_BUFFER and required operationSize", ["undefined output bytes on SHORT_BUFFER"]),
+            "operation-info-multiple-full": ("fresh AES-CBC or AES-XTS operation and exact output capacity", "TEE_SUCCESS and defined operation information fields", ["other operation classes", "trailing output capacity canary"]),
+            "populate-copy": ("AES-128 transient object with caller attribute buffers overwritten and released after Populate", "Populate result and later exact secret attribute bytes and length", ["other object types", "other attributes", "persistent objects", "no mutation/release partition"]),
+        }[goal]
+        return {**base, "watched_slot": watch, "watched_binding": watched_name,
+                **({"actor_slot": actor, "actor_binding": actor_name} if actor is not None else {}),
+                "scope": {"fixture": scope[0], "observed_projection": scope[1], "not_covered": scope[2]}}
+    raise model_adapter.ModelError(f"unsupported model-free requirement goal: {goal}")
 
 
 POPULATE_STATE_CASE = "GP131-TEE_PopulateTransientObject-populate_copies_material"
@@ -567,6 +1113,8 @@ API_SIGNATURES = {
     "TEE_ResetTransientObject": {"op": "reset", "inputs": {"object": "object-handle"}, "outputs": {}},
     "TEE_FreeTransientObject": {"op": "free", "inputs": {"object": "object-handle"}, "outputs": {}},
     "TEE_PopulateTransientObject": {"op": "populate", "inputs": {"object": "object-handle", "attrs": "aes-attributes"}, "outputs": {"result": "scalar"}},
+    "TEE_GetObjectBufferAttribute": {"op": "get_attr", "inputs": {"object": "object-handle", "attributeID": "attribute-id"},
+                                     "outputs": {"result": "scalar", "attribute": "bytes", "attributeLength": "output-length"}},
     "TEE_CopyObjectAttributes1": {
         "op": "copy_attrs", "inputs": {"destObject": "object-handle", "srcObject": "object-handle"},
         "outputs": {"result": "scalar"},
@@ -582,10 +1130,19 @@ API_SIGNATURES = {
     },
     "TEE_CopyOperation": {"op": "op_copy", "inputs": {"dstOperation": "operation-handle", "srcOperation": "operation-handle"}, "outputs": {}},
     "TEE_FreeOperation": {"op": "op_free", "inputs": {"operation": "operation-handle"}, "outputs": {}},
+    "TEE_CloseObject": {"op": "close_object", "inputs": {"object": "object-handle"}, "outputs": {}},
+    "TEE_GenerateKey": {"op": "generate_key", "inputs": {"object": "object-handle", "keySize": "bits"}, "outputs": {"result": "scalar"}},
+    "TEE_ResetOperation": {"op": "op_reset", "inputs": {"operation": "operation-handle"}, "outputs": {}},
+    "TEE_DigestUpdate": {"op": "digest_update", "inputs": {"operation": "operation-handle", "chunk": "hex-bytes"}, "outputs": {}},
+    "TEE_DigestDoFinal": {"op": "digest_final", "inputs": {"operation": "operation-handle", "chunk": "hex-bytes", "hashLen": "capacity-bytes"},
+                           "outputs": {"result": "scalar", "hashLen": "output-length", "hash": "bytes"}},
+    "TEE_DigestExtract": {"op": "digest_extract", "inputs": {"operation": "operation-handle", "hashLen": "capacity-bytes"},
+                           "outputs": {"result": "scalar", "hashLen": "output-length", "hash": "bytes"}},
 }
 
-ALGORITHM_CONSTANTS = {"TEE_ALG_AES_CBC_NOPAD": 0x10000110, "TEE_ALG_AES_XTS": 0x10000410}
-MODE_CONSTANTS = {"TEE_MODE_ENCRYPT": 0, "TEE_MODE_DECRYPT": 1}
+ALGORITHM_CONSTANTS = {"TEE_ALG_AES_CBC_NOPAD": 0x10000110, "TEE_ALG_AES_XTS": 0x10000410,
+                       "TEE_ALG_SHA256": 0x50000004}
+MODE_CONSTANTS = {"TEE_MODE_ENCRYPT": 0, "TEE_MODE_DECRYPT": 1, "TEE_MODE_DIGEST": 5}
 HANDLE_FIELDS = {"object": "slot", "operation": "slot", "key": "key_slot",
                  "key1": "key1_slot", "key2": "key2_slot", "dstOperation": "slot", "srcOperation": "src_slot",
                  "destObject": "slot", "srcObject": "src_slot"}
@@ -656,12 +1213,17 @@ def compile_profile(raw: Any) -> tuple[dict, dict[int, dict], dict[str, int]]:
     seen = set()
     for code, candidate in enumerate(candidates, 1):
         if (not isinstance(candidate, dict) or not {"api", "args"} <= set(candidate)
-                or not set(candidate) <= {"api", "args", "bind"}):
-            raise model_adapter.ModelError(f"candidate {code}: expected api, args and optional bind")
+                or not set(candidate) <= {"api", "args", "bind", "after"}):
+            raise model_adapter.ModelError(f"candidate {code}: expected api, args and optional bind/after")
         api = candidate["api"]
         if not isinstance(api, str) or api not in API_SIGNATURES:
             raise model_adapter.ModelError(f"candidate {code}: unsupported API {api!r}")
         signature = API_SIGNATURES[api]
+        after = candidate.get("after")
+        if after is not None and (api != "TEE_PopulateTransientObject" or
+                                  after != {"source_buffer": "overwrite_release"}):
+            raise model_adapter.ModelError(
+                f"candidate {code}: only Populate supports after.source_buffer=overwrite_release")
         args = candidate["args"]
         required = signature["inputs"]
         optional = signature.get("optional_inputs", {})
@@ -712,16 +1274,32 @@ def compile_profile(raw: Any) -> tuple[dict, dict[int, dict], dict[str, int]]:
                         or set(value[0]) != {"id", "hex"} or value[0]["id"] != "TEE_ATTR_SECRET_VALUE"):
                     raise model_adapter.ModelError("Populate attrs requires [{id: TEE_ATTR_SECRET_VALUE, hex: explicit key bytes}]")
                 step["key_hex"] = model_adapter.aes_key_hex(value[0]["hex"])
+            elif kind == "attribute-id":
+                if value != "TEE_ATTR_SECRET_VALUE":
+                    raise model_adapter.ModelError("toy attribute retrieval supports TEE_ATTR_SECRET_VALUE")
+                step["attribute_id"] = 0xC0000000
+            elif kind == "hex-bytes":
+                if (not isinstance(value, dict) or set(value) != {"hex"}
+                        or not isinstance(value["hex"], str)
+                        or len(value["hex"]) > 128 or len(value["hex"]) % 2
+                        or re.fullmatch(r"[0-9a-fA-F]*", value["hex"]) is None):
+                    raise model_adapter.ModelError(f"{name} requires {{hex: 0..64 bytes}}")
+                step["data_hex"] = value["hex"].lower()
             elif kind == "capacity-bytes":
                 # Resource bound of this toy interpreter, not an API success guard.
-                step["operation_size"] = model_adapter.natural(
-                    value, name, model_adapter.OP_INFO_CAPACITY_MAX)
+                if name == "hashLen":
+                    step["hash_capacity"] = model_adapter.natural(value, name, 64)
+                else:
+                    step["operation_size"] = model_adapter.natural(
+                        value, name, model_adapter.OP_INFO_CAPACITY_MAX)
         if step["op"] == "alloc":
             # An unnamed out parameter still needs private storage. It cannot
             # be referenced by the Profile, and shares no named binding.
             step["slot"] = named_slot(bindings["object"], "object-handle") if "object" in bindings else new_slot()
         if step["op"] == "op_alloc":
             step["slot"] = named_slot(bindings["operation"], "operation-handle") if "operation" in bindings else new_slot()
+        if after is not None:
+            step["source_action"] = after["source_buffer"]
         if "result" in bindings:
             step["result_slot"] = named_slot(bindings["result"], "scalar")
         model_adapter.step_term(step)
@@ -946,6 +1524,43 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
         elif goal == "object-independence":
             args += f", {binding['actor_slot']}, {binding['watched_slot']}, {usage_bit}"
         target_formula, target_predicate = f"{target_formula}({args})", f"{target_predicate}({args})"
+    elif goal == "copy-material-derived":
+        if usage_bit is not None or actor_api is not None:
+            raise model_adapter.ModelError("copy-material-derived does not take usage-bit or actor-api")
+        binding = compile_copy_material_derived(
+            catalog_path or root / "formal_model/driver/gp-requirements.json",
+            requirement_case, inputs, compile_profile(domain)[2],
+            domain["binding_policy"], actor_binding, watched_binding)
+        target_formula = f'{target_formula}({binding["actor_slot"]}, {binding["watched_slot"]})'
+        target_predicate = f'{target_predicate}({binding["actor_slot"]}, {binding["watched_slot"]})'
+    elif goal in ("copy-attributes", "operation-null-noop", "operation-same-key",
+                  "operation-copy-incompatible", "operation-copy-oversize",
+                  *MODEL_FREE_CARD_BY_GOAL, *SOURCE_PANIC_CARD_BY_GOAL):
+        if usage_bit is not None or actor_api is not None:
+            raise model_adapter.ModelError(f"{goal} does not accept usage-bit or actor-api")
+        if goal == "digest-extract" and domain["max_api_calls"] != 2:
+            raise model_adapter.ModelError("digest-extract binding covers one initial-state extraction only")
+        binding = compile_model_free_requirement(
+            catalog_path or root / "formal_model/driver/gp-requirements.json",
+            goal, requirement_case, inputs, compile_profile(domain)[2],
+            domain["binding_policy"], actor_binding, watched_binding)
+        if goal == "copy-attributes":
+            args = f'"{binding["branch"]}", {binding["source_slot"]}, {binding["dest_slot"]}'
+        elif goal in {"operation-null-noop", "close-null", "generate-key",
+                      "object-info-initial", "allocate-initial",
+                      "operation-info-initial", "operation-reset-keyed",
+                      "operation-info-multiple-short", "operation-info-multiple-full", "populate-copy",
+                      "generate-key-repeated", "generate-key-oversized",
+                      "operation-reset-unkeyed", "digest-accumulate"}:
+            args = str(binding["watched_slot"])
+        elif goal in {"digest-short-buffer", "digest-final-hash", "digest-extract"}:
+            args = ""
+        elif goal == "operation-clear-key":
+            args = f'{binding["actor_slot"]}, {binding["watched_slot"]}'
+        else:
+            args = f'{binding["watched_slot"]}, {binding["actor_slot"]}'
+        if args:
+            target_formula, target_predicate = f"{target_formula}({args})", f"{target_predicate}({args})"
     elif any(x is not None for x in (requirement_case, usage_bit, catalog_path, actor_api, actor_binding, watched_binding)):
         raise model_adapter.ModelError("requirement options require a supported usage state goal")
     if binding is not None:
@@ -972,6 +1587,20 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
         root / "formal_model/driver/mbt-objective.maude",
     ]
     if binding is not None:
+        goal_files.extend([
+            root / "formal_model/driver/copy_attrs_goal.maude",
+            root / "formal_model/driver/crypto_null_goal.maude",
+            root / "formal_model/driver/object_additional_goal.maude",
+            root / "formal_model/driver/digest_goal.maude",
+            root / "formal_model/driver/digest_extract_goal.maude",
+            root / "formal_model/driver/reset_goal.maude",
+            root / "formal_model/driver/object_info_goal.maude",
+            root / "formal_model/driver/populate_copy_goal.maude",
+            root / "formal_model/driver/copy_material_goal.maude",
+            root / "formal_model/driver/source_panic_goal.maude",
+            root / "formal_model/driver/clear_key_goal.maude",
+            root / "formal_model/driver/digest_accumulate_goal.maude",
+        ])
         goal_files.append(root / "formal_model/driver/gp-objectives.maude")
     provenance["objective_module_files"] = [
         {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
@@ -998,7 +1627,32 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
                           "object-independence": "mbtIsolationInput",
                           "populate-lifecycle": "mbtPopulateInput", "populate-twice": "mbtPopulateInput",
                           "operation-key": "mbtCryptoInput", "operation-key2": "mbtCryptoInput",
-                          "operation-copy": "mbtCryptoInput"}[goal]
+                          "operation-copy": "mbtCryptoInput",
+                          "copy-attributes": "mbtCopyAttrsInput",
+                          "operation-null-noop": "mbtOperationNullInput",
+                          "operation-same-key": "mbtCryptoContractInput",
+                          "operation-copy-incompatible": "mbtCryptoContractInput",
+                          "operation-copy-oversize": "mbtCryptoContractInput",
+                          "close-null": "mbtCloseInput",
+                          "generate-key": "mbtGenerateInput",
+                          "operation-info-initial": "mbtCryptoContractInput",
+                          "operation-copy-success": "mbtCryptoContractInput",
+                          "operation-copy-unkeyed": "mbtCryptoContractInput",
+                          "digest-short-buffer": "mbtDigestInput",
+                          "digest-final-hash": "mbtDigestInput",
+                          "digest-extract": "mbtDigestInput",
+                          "operation-reset-keyed": "mbtResetOpInput",
+                          "object-info-initial": "mbtObjectInfoInitialInput",
+                          "allocate-initial": "mbtObjectInfoInitialInput",
+                          "operation-info-multiple-short": "mbtCryptoContractInput",
+                          "operation-info-multiple-full": "mbtCryptoContractInput",
+                          "populate-copy": "mbtPopulateCopyInput",
+                          "copy-material-derived": "mbtCopyMaterialInput",
+                          "generate-key-repeated": "mbtSourcePanicInput",
+                          "generate-key-oversized": "mbtSourcePanicInput",
+                          "operation-reset-unkeyed": "mbtSourcePanicInput",
+                          "operation-clear-key": "mbtCKInput",
+                          "digest-accumulate": "mbtDigestAccumInput"}[goal]
         profile_module = ["omod MBT-REQUIREMENT-PROFILE is", f"  pr {goal_module} ."]
         profile_module += [f"  eq {input_operator}({code}) = {model_adapter.step_term(action)} ."
                            for code, action in inputs.items()]
@@ -1127,7 +1781,10 @@ def encode_commands(suite: dict) -> str:
                 value = f"REF:{action['usage_ref']}" if "usage_ref" in action else str(action["usage"])
                 lines.append(f"RESTRICT {slot} {value}")
             elif op == "populate":
-                lines.append(f"POPULATE {slot} {model_adapter.aes_key_hex(action['key_hex'])}")
+                line = f"POPULATE {slot} {model_adapter.aes_key_hex(action['key_hex'])}"
+                if action.get("source_action") == "overwrite_release":
+                    line += " OVERWRITE_RELEASE"
+                lines.append(line)
             elif op == "op_alloc":
                 lines.append(f"OP_ALLOC {slot} {action['algorithm']} {action['mode']} {action['bits']}")
             elif op == "op_set_key":
@@ -1138,6 +1795,18 @@ def encode_commands(suite: dict) -> str:
                 lines.append(f"OP_COPY {slot} {action['src_slot']}")
             elif op == "copy_attrs":
                 lines.append(f"COPY_ATTRS {slot} {action['src_slot']}")
+            elif op == "close_object":
+                lines.append(f"CLOSE_OBJECT {slot}")
+            elif op == "generate_key":
+                lines.append(f"GENERATE_KEY {slot} {action['bits']}")
+            elif op == "op_reset":
+                lines.append(f"OP_RESET {slot}")
+            elif op == "digest_update":
+                lines.append(f"DIGEST_UPDATE {slot} {action['data_hex'] or '-'}")
+            elif op == "digest_final":
+                lines.append(f"DIGEST_FINAL {slot} {action['data_hex'] or '-'} {action['hash_capacity']}")
+            elif op == "digest_extract":
+                lines.append(f"DIGEST_EXTRACT {slot} {action['hash_capacity']}")
             elif op == "op_info_multiple" and "operation_size" in action:
                 lines.append(f"OP_INFO_MULTIPLE {slot} {action['operation_size']}")
             else:

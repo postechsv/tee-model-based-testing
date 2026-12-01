@@ -1,0 +1,144 @@
+--- GP 1.3.1 section 6.3.2: SHA-256 DigestDoFinal input-pattern goals.
+--- Targets depend on calls and capacities only. Return codes, lengths and hash
+--- bytes are assessed independently from actual OP-TEE observations.
+
+omod MBT-DIGEST-GOAL-COMMON is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- The generated Profile module maps each candidate code to its named call.
+  op mbtDigestInput : Nat -> MbtStep .
+
+  vars CODE SHORTCODE FINALCODE : Nat .
+  var SLOT : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars SHORTOBS FINALOBS : MbtObservation .
+  var STEP : MbtStep .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var VALUE : MbtValue .
+  vars NAME OTHERNAME : String .
+  var OBS : MbtObservation .
+
+  op mbtDigestReverseCodes : MbtCodes -> MbtCodes .
+  eq mbtDigestReverseCodes(mbtCodesNil) = mbtCodesNil .
+  eq mbtDigestReverseCodes(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtDigestReverseCodes(CODES), CODE) .
+
+  op mbtDigestRefSlot : MbtValue -> Int .
+  eq mbtDigestRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtDigestRefSlot(VALUE) = -2 [owise] .
+  op mbtDigestCallSlot : MbtStep -> Int .
+  eq mbtDigestCallSlot(mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT)) =
+    mbtDigestRefSlot(mbtArgValue("operation", ARGS)) .
+  eq mbtDigestCallSlot(STEP) = -2 [owise] .
+
+  op mbtDigestShortCall : MbtStep -> Bool .
+  eq mbtDigestShortCall(mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT)) =
+    (mbtDigestRefSlot(mbtArgValue("operation", ARGS)) >= 0) and
+    (mbtArgValue("chunk", ARGS) == mbtData(nil)) and
+    (mbtAsNat(mbtArgValue("hashLen", ARGS)) < 32) .
+  eq mbtDigestShortCall(STEP) = false [owise] .
+  op mbtDigestFullCall : MbtStep -> Bool .
+  eq mbtDigestFullCall(mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT)) =
+    (mbtDigestRefSlot(mbtArgValue("operation", ARGS)) >= 0) and
+    (mbtArgValue("chunk", ARGS) == mbtData(nil)) and
+    (mbtAsNat(mbtArgValue("hashLen", ARGS)) >= 32) .
+  eq mbtDigestFullCall(STEP) = false [owise] .
+
+  --- The witness must carry real, known input. Search backwards from the
+  --- short final to the most recent successful nonempty DigestUpdate on the
+  --- same operation. A final, reset, free, or rebinding of that slot stops
+  --- the search; those calls can clear or replace the accumulated digest.
+  op mbtDigestUpdateCall : MbtStep Int -> Bool .
+  eq mbtDigestUpdateCall(
+       mbtInvoke(DigestUpdate, mbtArgs(ARGS), OUTPUT), SLOT) =
+    (SLOT >= 0) and
+    (mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT) and
+    (mbtArgValue("chunk", ARGS) =/= mbtData(nil)) .
+  eq mbtDigestUpdateCall(STEP, SLOT) = false [owise] .
+
+  op mbtDigestOutputSlot : String MbtOutputs -> Int .
+  eq mbtDigestOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtDigestOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtDigestOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtDigestOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  op mbtDigestHistoryBoundary : MbtStep Int -> Bool .
+  eq mbtDigestHistoryBoundary(
+       mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT), SLOT) =
+    mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
+  eq mbtDigestHistoryBoundary(
+       mbtInvoke(DigestExtract, mbtArgs(ARGS), OUTPUT), SLOT) =
+    mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
+  eq mbtDigestHistoryBoundary(
+       mbtInvoke(resetOperation, mbtArgs(ARGS), OUTPUT), SLOT) =
+    mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
+  eq mbtDigestHistoryBoundary(
+       mbtInvoke(FreeOperation, mbtArgs(ARGS), OUTPUT), SLOT) =
+    mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
+  eq mbtDigestHistoryBoundary(
+       mbtInvoke(allocOperation, mbtArgs(ARGS), mbtBind(OUTPUTS)), SLOT) =
+    mbtDigestOutputSlot("operation", OUTPUTS) == SLOT .
+  eq mbtDigestHistoryBoundary(STEP, SLOT) = false [owise] .
+
+  op mbtDigestPriorUpdate : MbtCodes MbtTrace Int -> Bool .
+  eq mbtDigestPriorUpdate(mbtCode(CODE, CODES),
+       mbtEvent(OBS, EVENTS), SLOT) =
+    if mbtDigestUpdateCall(mbtDigestInput(CODE), SLOT)
+      then OBS == mbtReturned(noReturnCode)
+      else if mbtDigestHistoryBoundary(mbtDigestInput(CODE), SLOT)
+        then false
+        else mbtDigestPriorUpdate(CODES, EVENTS, SLOT) fi fi .
+  eq mbtDigestPriorUpdate(CODES, EVENTS, SLOT) = false [owise] .
+
+  --- Both GP cards need the same observable call protocol: a short-capacity
+  --- final followed immediately by a same-handle full-capacity retry. The
+  --- independent card checkers assess different GP postconditions on it.
+  op mbtDigestRetryObserved : MbtCodes MbtTrace -> Bool .
+  eq mbtDigestRetryObserved(
+       mbtCode(FINALCODE, mbtCode(SHORTCODE, CODES)),
+       mbtEvent(FINALOBS, mbtEvent(SHORTOBS, EVENTS))) =
+    mbtDigestShortCall(mbtDigestInput(SHORTCODE)) and
+    mbtDigestFullCall(mbtDigestInput(FINALCODE)) and
+    (mbtDigestCallSlot(mbtDigestInput(SHORTCODE)) ==
+     mbtDigestCallSlot(mbtDigestInput(FINALCODE))) and
+    mbtDigestPriorUpdate(CODES, EVENTS,
+      mbtDigestCallSlot(mbtDigestInput(SHORTCODE))) .
+  eq mbtDigestRetryObserved(CODES, EVENTS) = false [owise] .
+endom
+
+omod MBT-DIGEST-SHORT-GOAL is
+  pr MBT-DIGEST-GOAL-COMMON .
+  op mbtDigestShortBufferTarget : -> Prop [ctor] .
+  op reachDigestShortBuffer : -> Formula .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtDigestShortBufferTarget =
+    not BLOCKED and
+    mbtDigestRetryObserved(mbtDigestReverseCodes(CODES), EVENTS) .
+  eq CFG |= mbtDigestShortBufferTarget = false [owise] .
+  eq reachDigestShortBuffer = <> mbtDigestShortBufferTarget .
+endom
+
+omod MBT-DIGEST-FINAL-GOAL is
+  pr MBT-DIGEST-GOAL-COMMON .
+  op mbtDigestFinalHashTarget : -> Prop [ctor] .
+  op reachDigestFinalHash : -> Formula .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtDigestFinalHashTarget =
+    not BLOCKED and
+    mbtDigestRetryObserved(mbtDigestReverseCodes(CODES), EVENTS) .
+  eq CFG |= mbtDigestFinalHashTarget = false [owise] .
+  eq reachDigestFinalHash = <> mbtDigestFinalHashTarget .
+endom

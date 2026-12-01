@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "max_api_calls": 1,
+  "max_cases": 1,
+  "binding_policy": {
+    "default": "require-bound",
+    "handle": "require-bound"
+  },
+  "environment": {
+    "storage_status": ["normal"]
+  },
+  "candidates": [
+    {
+      "api": "TEE_RestrictObjectUsage1",
+      "args": {
+        "object": null,
+        "objectUsage": 2
+      }
+    }
+  ]
+}

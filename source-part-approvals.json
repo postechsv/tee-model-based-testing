@@ -267,6 +267,50 @@
       }
     },
     {
+      "id": "GP131-TEE_AllocateTransientObject-allocate_initial_state",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF section, field list, and AES fixture were checked; runtime binding covers only the documented public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_AllocateTransientObject.txt",
+        "section": "5.6.1",
+        "page": 139,
+        "heading_page": 139,
+        "heading_line": 12,
+        "clause_line": 13,
+        "excerpt": "The TEE_AllocateTransientObject function allocates an uninitialized transient object, i.e. a container\nfor attributes. Transient objects are used to hold a cryptographic object (key or key-pair)."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_AllocateTransientObject.txt",
+          "section": "5.6.1",
+          "page": 139,
+          "heading_page": 139,
+          "heading_line": 12,
+          "clause_line": 20,
+          "excerpt": "As allocated, the container is uninitialized. It can be initialized by subsequently importing the object material,\ngenerating an object, deriving an object, or loading an object from the Trusted Storage."
+        },
+        {
+          "source_file": "api-sections/TEE_AllocateTransientObject.txt",
+          "section": "5.6.1",
+          "page": 139,
+          "heading_page": 139,
+          "heading_line": 12,
+          "clause_line": 22,
+          "excerpt": "The initial value of the key usage associated with the container is 0xFFFFFFFF, which means that it contains\nall usage flags. You can use the function TEE_RestrictObjectUsage1 to restrict the usage of the container."
+        },
+        {
+          "source_file": "api-sections/TEE_AllocateTransientObject.txt",
+          "section": "5.6.1",
+          "page": 139,
+          "heading_page": 139,
+          "heading_line": 12,
+          "clause_line": 35,
+          "excerpt": "TEE_TYPE_AES                                 128, 192, or 256 bits"
+        }
+      ]
+    },
+    {
       "id": "GP131-TEE_AllocateTransientObject-allocation_exhaustion",
       "part": "Return Code",
       "status": "approved_clause_review",
@@ -3122,6 +3166,42 @@
       }
     },
     {
+      "id": "GP131-TEE_CopyObjectAttributes1-copy_attributes_and_usage",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP PDF pages 151–152 visually reviewed for the usage rule, attribute copy, and TEE_SUCCESS return; the current executor observes metadata only, so key bytes remain unbound.",
+      "evidence": {
+        "source_file": "api-sections/TEE_CopyObjectAttributes1.txt",
+        "section": "5.6.6",
+        "page": 151,
+        "heading_page": 151,
+        "heading_line": 12,
+        "clause_line": 44,
+        "excerpt": "The object usage of destObject is set to the bitwise AND of the current object usage of destObject and the object usage of srcObject."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_CopyObjectAttributes1.txt",
+          "section": "5.6.6",
+          "page": 151,
+          "heading_page": 151,
+          "heading_line": 12,
+          "clause_line": 14,
+          "excerpt": "The TEE_CopyObjectAttributes1 function populates an uninitialized object handle with the attributes of another object handle; that is, it populates the attributes of destObject with the attributes of srcObject."
+        },
+        {
+          "source_file": "api-sections/TEE_CopyObjectAttributes1.txt",
+          "section": "5.6.6",
+          "page": 152,
+          "heading_page": 152,
+          "heading": "Return Code",
+          "heading_line": 64,
+          "clause_line": 65,
+          "excerpt": "• TEE_SUCCESS: In case of success."
+        }
+      ]
+    },
+    {
       "id": "GP131-TEE_CopyObjectAttributes1-destination_initialized",
       "part": "Panic Reasons",
       "status": "approved_clause_review",
@@ -3181,6 +3261,41 @@
       }
     },
     {
+      "id": "GP131-TEE_CopyOperation-copy_state_and_keys",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF API extract was checked for the named clause and heading; runtime binding covers only the stated public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_CopyOperation.txt",
+        "section": "6.2.8",
+        "page": 200,
+        "heading_page": 200,
+        "heading_line": 12,
+        "clause_line": 13,
+        "excerpt": "The TEE_CopyOperation function copies an operation state from one operation handle into another\noperation handle. This also copies the key material associated with the source operation."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_CopyOperation.txt",
+          "section": "6.2.8",
+          "page": 200,
+          "heading_page": 200,
+          "heading_line": 12,
+          "clause_line": 19,
+          "excerpt": "The algorithm and mode of dstOperation SHALL be equal to the algorithm and mode of srcOperation."
+        },
+        {
+          "source_file": "api-sections/TEE_CopyOperation.txt",
+          "section": "6.2.8",
+          "page": 200,
+          "heading_page": 200,
+          "heading_line": 12,
+          "clause_line": 20,
+          "excerpt": "The state of srcOperation (initial/active/extracting) is copied to dstOperation."
+        }
+      ]
+    },
+    {
       "id": "GP131-TEE_CopyOperation-detected_failure",
       "part": "Panic Reasons",
       "status": "approved_clause_review",
@@ -3203,6 +3318,32 @@
           "heading_line": 31,
           "clause_line": 35,
           "excerpt": "• Hardware or cryptographic algorithm failure."
+        }
+      ]
+    },
+    {
+      "id": "GP131-TEE_CopyOperation-incompatible_handles",
+      "part": "Panic Reasons",
+      "status": "approved_clause_review",
+      "review_basis": "GP PDF page 200 visually reviewed for both incompatible operation Panic clauses; each test binding covers only its declared reason.",
+      "evidence": {
+        "source_file": "api-sections/TEE_CopyOperation.txt",
+        "section": "6.2.8",
+        "page": 200,
+        "heading_page": 200,
+        "heading_line": 31,
+        "clause_line": 33,
+        "excerpt": "• If the algorithm or mode differ in dstOperation and srcOperation."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_CopyOperation.txt",
+          "section": "6.2.8",
+          "page": 200,
+          "heading_page": 200,
+          "heading_line": 31,
+          "clause_line": 34,
+          "excerpt": "• If srcOperation has a key and its size is greater than the maximum key size of dstOperation."
         }
       ]
     },
@@ -3346,6 +3487,47 @@
       ]
     },
     {
+      "id": "GP131-TEE_DigestDoFinal-final_hash",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF API extract was checked for the named clause and heading; runtime binding covers only the stated public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_DigestDoFinal.txt",
+        "section": "6.3.2",
+        "page": 204,
+        "heading_page": 204,
+        "heading_line": 13,
+        "clause_line": 14,
+        "excerpt": "The TEE_DigestDoFinal function finalizes the message digest operation and produces the message hash."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_DigestDoFinal.txt",
+          "section": "6.3.2",
+          "page": 204,
+          "heading_page": 204,
+          "heading_line": 13,
+          "clause_line": 15,
+          "excerpt": "Afterwards the Message Digest operation is reset to initial state and can be reused."
+        }
+      ]
+    },
+    {
+      "id": "GP131-TEE_DigestDoFinal-short_nonxof",
+      "part": "Return Code",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF API extract was checked for the named clause and heading; runtime binding covers only the stated public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_DigestDoFinal.txt",
+        "section": "6.3.2",
+        "page": 204,
+        "heading_page": 204,
+        "heading_line": 28,
+        "clause_line": 30,
+        "excerpt": "• TEE_ERROR_SHORT_BUFFER: Only returned in the case of a non-XOF operation. Returned if the\noutput buffer is too small. In this case, the operation is not finalized."
+      }
+    },
+    {
       "id": "GP131-TEE_DigestExtract-detected_failure",
       "part": "Panic Reasons",
       "status": "approved_clause_review",
@@ -3368,6 +3550,44 @@
           "heading_line": 32,
           "clause_line": 34,
           "excerpt": "• Hardware or cryptographic algorithm failure"
+        }
+      ]
+    },
+    {
+      "id": "GP131-TEE_DigestUpdate-accumulate",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF §6.3.1 p.203 exact accumulation, nonaligned and active-state sentences checked on 2026-11-30; SHA-256 bounded partition is a partial binding.",
+      "evidence": {
+        "source_file": "api-sections/TEE_DigestUpdate.txt",
+        "section": "6.3.1",
+        "page": 203,
+        "heading_page": 203,
+        "heading": "Description",
+        "heading_line": 12,
+        "clause_line": 13,
+        "excerpt": "The TEE_DigestUpdate function accumulates message data for hashing. The message does not have to"
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_DigestUpdate.txt",
+          "section": "6.3.1",
+          "page": 203,
+          "heading_page": 203,
+          "heading": "Description",
+          "heading_line": 12,
+          "clause_line": 14,
+          "excerpt": "be block aligned. Subsequent calls to this function are possible."
+        },
+        {
+          "source_file": "api-sections/TEE_DigestUpdate.txt",
+          "section": "6.3.1",
+          "page": 203,
+          "heading_page": 203,
+          "heading": "Description",
+          "heading_line": 12,
+          "clause_line": 15,
+          "excerpt": "The operation may be in either initial or active state and becomes active."
         }
       ]
     },
@@ -4494,6 +4714,21 @@
       }
     },
     {
+      "id": "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize",
+      "part": "Panic Reasons",
+      "status": "approved_clause_review",
+      "review_basis": "Direct GP 1.3.1 PDF section 5.6.7 page 156 check on 2026-11-30; clause matches the preserved source condition and the isolated oversized AES fixture.",
+      "evidence": {
+        "source_file": "api-sections/TEE_GenerateKey.txt",
+        "section": "5.6.7",
+        "page": 156,
+        "heading_page": 156,
+        "heading_line": 183,
+        "clause_line": 185,
+        "excerpt": "• If keySize is not supported or is too large."
+      }
+    },
+    {
       "id": "GP131-TEE_GenerateRandom-generator_failure",
       "part": "Panic Reasons",
       "status": "approved_clause_review",
@@ -4892,6 +5127,86 @@
       }
     },
     {
+      "id": "GP131-TEE_GetObjectInfo1-transient_information",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF section, field list, and AES fixture were checked; runtime binding covers only the documented public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+        "section": "5.5.1",
+        "page": 132,
+        "heading_page": 132,
+        "heading_line": 11,
+        "clause_line": 13,
+        "excerpt": "The TEE_GetObjectInfo1 function returns the characteristics of an object. It fills in the following fields in\nthe structure TEE_ObjectInfo (section 5.3.2):"
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 15,
+          "excerpt": "• objectType: The parameter objectType passed when the object was created"
+        },
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 16,
+          "excerpt": "• objectSize: The current size in bits of the object as determined by its attributes. This will always be\nless than or equal to maxObjectSize. Set to 0 for uninitialized and data only objects."
+        },
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 20,
+          "excerpt": "o For a transient object, set to the parameter maxObjectSize passed to\nTEE_AllocateTransientObject"
+        },
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 22,
+          "excerpt": "• objectUsage: A bit vector of the TEE_USAGE_XXX bits defined in Table 5-4."
+        },
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 25,
+          "excerpt": "o For a transient object, always set to 0"
+        },
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 29,
+          "excerpt": "o For a transient object, set to 0"
+        },
+        {
+          "source_file": "api-sections/TEE_GetObjectInfo1.txt",
+          "section": "5.5.1",
+          "page": 132,
+          "heading_page": 132,
+          "heading_line": 11,
+          "clause_line": 30,
+          "excerpt": "• handleFlags: A bit vector containing one or more of the following flags:"
+        }
+      ]
+    },
+    {
       "id": "GP131-TEE_GetObjectValueAttribute-attribute_not_present",
       "part": "Return Code",
       "status": "approved_clause_review",
@@ -5056,6 +5371,77 @@
       }
     },
     {
+      "id": "GP131-TEE_GetOperationInfo-describe",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF API extract was checked for the named clause and heading; runtime binding covers only the stated public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_GetOperationInfo.txt",
+        "section": "6.2.3",
+        "page": 190,
+        "heading_page": 190,
+        "heading_line": 12,
+        "clause_line": 13,
+        "excerpt": "The TEE_GetOperationInfo function returns information about an operation handle. It fills the following\nfields in the structure operationInfo (defined in section 6.2.1):"
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_GetOperationInfo.txt",
+          "section": "6.2.3",
+          "page": 190,
+          "heading_page": 190,
+          "heading_line": 12,
+          "clause_line": 15,
+          "excerpt": "• algorithm, mode, maxKeySize: The parameters passed to the function\nTEE_AllocateOperation"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfo.txt",
+          "section": "6.2.3",
+          "page": 190,
+          "heading_page": 190,
+          "heading_line": 12,
+          "clause_line": 17,
+          "excerpt": "• operationClass: One of the constants from Table 5-6, describing the kind of operation."
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfo.txt",
+          "section": "6.2.3",
+          "page": 190,
+          "heading_page": 190,
+          "heading_line": 12,
+          "clause_line": 18,
+          "excerpt": "• keySize:"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfo.txt",
+          "section": "6.2.3",
+          "page": 190,
+          "heading_page": 190,
+          "heading_line": 12,
+          "clause_line": 24,
+          "excerpt": "• requiredKeyUsage:"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfo.txt",
+          "section": "6.2.3",
+          "page": 190,
+          "heading_page": 190,
+          "heading_line": 12,
+          "clause_line": 31,
+          "excerpt": "• digestLength:"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfo.txt",
+          "section": "6.2.3",
+          "page": 190,
+          "heading_page": 190,
+          "heading_line": 12,
+          "clause_line": 35,
+          "excerpt": "• handleState: A bit vector describing the current state of the operation. Contains one or more of the"
+        }
+      ]
+    },
+    {
       "id": "GP131-TEE_GetOperationInfo-detected_failure",
       "part": "Panic Reasons",
       "status": "approved_clause_review",
@@ -5083,6 +5469,84 @@
         "clause_line": 64,
         "excerpt": "• If operation is not a valid opened operation handle."
       }
+    },
+    {
+      "id": "GP131-TEE_GetOperationInfoMultiple-describe_all_keys",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP PDF p192–193 field list, explicit cipher digestLength rule, one/two key structure, and TEE_SUCCESS were checked; fixture remains fresh AES-CBC/XTS only.",
+      "evidence": {
+        "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+        "section": "6.2.4",
+        "page": 192,
+        "heading_page": 192,
+        "heading": "Description",
+        "heading_line": 13,
+        "clause_line": 14,
+        "excerpt": "The TEE_GetOperationInfoMultiple function returns information about an operation handle. It fills the\nfollowing fields in the structure operationInfoMultiple (defined in section 6.1.3):"
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+          "section": "6.2.4",
+          "page": 192,
+          "heading_page": 192,
+          "heading": "Description",
+          "heading_line": 13,
+          "clause_line": 16,
+          "excerpt": "• algorithm, mode, maxKeySize: The parameters passed to the function\nTEE_AllocateOperation."
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+          "section": "6.2.4",
+          "page": 192,
+          "heading_page": 192,
+          "heading": "Description",
+          "heading_line": 13,
+          "clause_line": 19,
+          "excerpt": "• digestLength: For a MAC, AE, or Digest, describes the number of bytes in the digest or tag. For\nother kinds of operation, or when the digest length is unknown, this value SHALL be zero."
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+          "section": "6.2.4",
+          "page": 192,
+          "heading_page": 192,
+          "heading": "Description",
+          "heading_line": 13,
+          "clause_line": 32,
+          "excerpt": "• operationState: One of the values from Table 5-7. This is set to"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+          "section": "6.2.4",
+          "page": 192,
+          "heading_page": 192,
+          "heading": "Description",
+          "heading_line": 13,
+          "clause_line": 36,
+          "excerpt": "• numberOfKeys: This is set to the number of keys required by this operation. It indicates the number"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+          "section": "6.2.4",
+          "page": 192,
+          "heading_page": 192,
+          "heading": "Description",
+          "heading_line": 13,
+          "clause_line": 39,
+          "excerpt": "• keyInformation: This array contains numberOfKeys entries, each of which defines the details for"
+        },
+        {
+          "source_file": "api-sections/TEE_GetOperationInfoMultiple.txt",
+          "section": "6.2.4",
+          "page": 193,
+          "heading_page": 193,
+          "heading": "Return Code",
+          "heading_line": 67,
+          "clause_line": 68,
+          "excerpt": "• TEE_SUCCESS: In case of success."
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GetOperationInfoMultiple-detected_failure",
@@ -6610,6 +7074,32 @@
       }
     },
     {
+      "id": "GP131-TEE_ResetOperation-reset_preserves_keys",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF API extract was checked for the named clause and heading; runtime binding covers only the stated public projection.",
+      "evidence": {
+        "source_file": "api-sections/TEE_ResetOperation.txt",
+        "section": "6.2.5",
+        "page": 194,
+        "heading_page": 194,
+        "heading_line": 10,
+        "clause_line": 11,
+        "excerpt": "For a multi-stage operation, the TEE_ResetOperation function resets the TEE_OperationHandle to the\nstate after the initial TEE_AllocateOperation call with the addition of any keys which were configured\nsubsequent to this so that the TEE_OperationHandle can be reused with the same keys."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_ResetOperation.txt",
+          "section": "6.2.5",
+          "page": 194,
+          "heading_page": 194,
+          "heading_line": 10,
+          "clause_line": 17,
+          "excerpt": "then the operation is reset to initial state. The operation key(s) are not cleared."
+        }
+      ]
+    },
+    {
       "id": "GP131-TEE_ResetPersistentObjectEnumerator-detected_other_error_panics",
       "part": "Panic Reasons",
       "status": "approved_clause_review",
@@ -7028,6 +7518,34 @@
         "clause_line": 36,
         "excerpt": "• If the implementation detects any error."
       }
+    },
+    {
+      "id": "GP131-TEE_SetOperationKey-clear_key",
+      "part": "Description",
+      "status": "approved_clause_review",
+      "review_basis": "GP 1.3.1 PDF §6.2.6 pp.195-197 checked against the exact NULL-key sentence, prerequisites and public GetOperationInfo fields on 2026-11-30; old private key-material destruction remains unbound.",
+      "evidence": {
+        "source_file": "api-sections/TEE_SetOperationKey.txt",
+        "section": "6.2.6",
+        "page": 196,
+        "heading_page": 195,
+        "heading": "Description",
+        "heading_line": 12,
+        "clause_line": 73,
+        "excerpt": "If key is set to TEE_HANDLE_NULL, then the operation key is cleared."
+      },
+      "additional_evidence": [
+        {
+          "source_file": "api-sections/TEE_SetOperationKey.txt",
+          "section": "6.2.6",
+          "page": 196,
+          "heading_page": 195,
+          "heading": "Description",
+          "heading_line": 12,
+          "clause_line": 74,
+          "excerpt": "If a key is present in the operation, then it is cleared and all key material copied into the operation is destroyed"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_SetOperationKey-detected_failure",

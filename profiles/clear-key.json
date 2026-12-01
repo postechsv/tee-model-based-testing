@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "max_cases": 1,
+  "max_api_calls": 7,
+  "environment": {"storage_status": ["normal"]},
+  "binding_policy": {"default": "require-bound", "handle": "require-bound"},
+  "candidates": [
+    {
+      "api": "TEE_AllocateTransientObject",
+      "args": {"objectType": "TEE_TYPE_AES", "maxObjectSize": 128},
+      "bind": {"object": "key"}
+    },
+    {
+      "api": "TEE_PopulateTransientObject",
+      "args": {
+        "object": {"ref": "key"},
+        "attrs": [{"id": "TEE_ATTR_SECRET_VALUE", "hex": "00112233445566778899aabbccddeeff"}]
+      }
+    },
+    {
+      "api": "TEE_AllocateOperation",
+      "args": {"algorithm": "TEE_ALG_AES_CBC_NOPAD", "mode": "TEE_MODE_ENCRYPT", "maxKeySize": 128},
+      "bind": {"operation": "op"}
+    },
+    {"api": "TEE_SetOperationKey", "args": {"operation": {"ref": "op"}, "key": {"ref": "key"}}},
+    {"api": "TEE_GetOperationInfoMultiple", "args": {"operation": {"ref": "op"}, "operationSize": 40}},
+    {"api": "TEE_SetOperationKey", "args": {"operation": {"ref": "op"}, "key": null}}
+  ]
+}

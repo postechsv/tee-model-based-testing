@@ -1,0 +1,108 @@
+--- GP 1.3.1 section 6.2.6, p.196: TEE_HANDLE_NULL clears an
+--- already programmed operation key. The target reaches an AES-128
+--- key fixture, the public before/after information probes, and a
+--- public post-clear information. Public assertions are made independently
+--- by clear_key_requirement.py; the LTL goal only selects a path.
+omod MBT-CLEAR-KEY-GOAL is
+  pr MBT-TOY-TEST-COMMON .
+
+  op mbtCKInput : Nat -> MbtStep .
+  op mbtCKTarget : Int Int -> Prop [ctor] .
+  op reachClearKey : Int Int -> Formula .
+  op mbtCKReverse : MbtCodes -> MbtCodes .
+  op mbtCKOutSlot : String MbtOutputs -> Int .
+  op mbtCKObjectAlloc : MbtStep Int -> Bool .
+  op mbtCKPopulate : MbtStep Int -> Bool .
+  op mbtCKOperationAlloc : MbtStep Int -> Bool .
+  op mbtCKSetKey : MbtStep Int Int -> Bool .
+  op mbtCKInfo : MbtStep Int -> Bool .
+  op mbtCKInfoReturn : MbtObservation -> Bool .
+  op mbtCKProtocol : MbtCodes MbtTrace Int Int -> Bool .
+
+  vars OA PO AA SK BI CK AI CODE : Nat .
+  vars KEY OP SLOT : Int .
+  vars NAME OTHER : String .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var STEP : MbtStep .
+  var OBS : MbtObservation .
+  vars PRE POST : MbtObservation .
+  var ALGO : Algorithm .
+  var OC : OpClass .
+  var MODE : Mode .
+  var STATE : State .
+  var KEYINFO : MbtKeyInfoList .
+  vars DIGEST MAXSIZE FLAGS COUNT : Nat .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCKReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtCKReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtCKReverse(CODES), CODE) .
+  eq mbtCKOutSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtCKOutSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtCKOutSlot(NAME, mbtOut(OTHER, SLOT) ; OUTPUTS) =
+    mbtCKOutSlot(NAME, OUTPUTS) if NAME =/= OTHER .
+
+  eq mbtCKObjectAlloc(mbtInvoke(AllocateTransientObject, mbtArgs(ARGS),
+       mbtBind(OUTPUTS)), KEY) =
+    (KEY >= 0) and (mbtCKOutSlot("object", OUTPUTS) == KEY) and
+    (mbtArgValue("objectType", ARGS) == mbtType(typeAes)) and
+    (mbtArgValue("maxObjectSize", ARGS) == mbtNat(128)) .
+  eq mbtCKObjectAlloc(STEP, KEY) = false [owise] .
+
+  eq mbtCKPopulate(mbtInvoke(PopulateTransientObject, mbtArgs(ARGS),
+       OUTPUT), KEY) =
+    mbtArgValue("object", ARGS) == mbtRef(KEY) .
+  eq mbtCKPopulate(STEP, KEY) = false [owise] .
+
+  eq mbtCKOperationAlloc(mbtInvoke(allocOperation, mbtArgs(ARGS),
+       mbtBind(OUTPUTS)), OP) =
+    (OP >= 0) and (mbtCKOutSlot("operation", OUTPUTS) == OP) and
+    (mbtArgValue("algorithm", ARGS) == mbtAlgorithm(algAesCbcNopad)) and
+    (mbtArgValue("mode", ARGS) == mbtMode(modeEncrypt)) and
+    (mbtArgValue("maxKeySize", ARGS) == mbtNat(128)) .
+  eq mbtCKOperationAlloc(STEP, OP) = false [owise] .
+
+  eq mbtCKSetKey(mbtInvoke(SetOperationKey, mbtArgs(ARGS), OUTPUT),
+       OP, KEY) =
+    (mbtArgValue("operation", ARGS) == mbtRef(OP)) and
+    (mbtArgValue("key", ARGS) == mbtRef(KEY)) .
+  eq mbtCKSetKey(STEP, OP, KEY) = false [owise] .
+
+  eq mbtCKInfo(mbtInvoke(GetOperationInfoMultiple, mbtArgs(ARGS), OUTPUT), OP) =
+    (mbtArgValue("operation", ARGS) == mbtRef(OP)) and
+    (mbtArgValue("operationSize", ARGS) == mbtNat(1)) .
+  eq mbtCKInfo(STEP, OP) = false [owise] .
+
+  eq mbtCKInfoReturn(mbtOperationInfoMultiple(success, ALGO, OC, MODE,
+       DIGEST, MAXSIZE, FLAGS, STATE, COUNT, KEYINFO)) = true .
+  eq mbtCKInfoReturn(OBS) = false [owise] .
+
+  --- The path target checks successful setup and that the scheduled
+  --- public probes execute. It does not assert the before/after fields;
+  --- those belong to the independent GP oracle.
+  eq mbtCKProtocol(
+       mbtCode(AI, mbtCode(CK, mbtCode(BI,
+         mbtCode(SK, mbtCode(AA, mbtCode(PO, mbtCode(OA, CODES))))))),
+       mbtEvent(POST, mbtEvent(mbtReturned(success),
+         mbtEvent(PRE, mbtEvent(mbtReturned(success),
+           mbtEvent(mbtReturned(success), mbtEvent(mbtReturned(success),
+             mbtEvent(mbtReturned(success), EVENTS))))))), KEY, OP) =
+    mbtCKObjectAlloc(mbtCKInput(OA), KEY) and
+    mbtCKPopulate(mbtCKInput(PO), KEY) and
+    mbtCKOperationAlloc(mbtCKInput(AA), OP) and
+    mbtCKSetKey(mbtCKInput(SK), OP, KEY) and
+    mbtCKInfo(mbtCKInput(BI), OP) and mbtCKInfoReturn(PRE) and
+    mbtCKSetKey(mbtCKInput(CK), OP, -1) and
+    mbtCKInfo(mbtCKInput(AI), OP) and mbtCKInfoReturn(POST) .
+  eq mbtCKProtocol(CODES, EVENTS, KEY, OP) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= mbtCKTarget(KEY, OP) =
+    not BLOCKED and mbtCKProtocol(mbtCKReverse(CODES), EVENTS, KEY, OP) .
+  eq CFG |= mbtCKTarget(KEY, OP) = false [owise] .
+  eq reachClearKey(KEY, OP) = <> mbtCKTarget(KEY, OP) .
+endom

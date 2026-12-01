@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "max_cases": 1,
+  "environment": {
+    "storage_status": [
+      "normal"
+    ]
+  },
+  "binding_policy": {
+    "default": "require-bound",
+    "handle": "require-bound"
+  },
+  "max_api_calls": 5,
+  "candidates": [
+    {
+      "api": "TEE_AllocateOperation",
+      "args": {
+        "algorithm": "TEE_ALG_AES_CBC_NOPAD",
+        "mode": "TEE_MODE_ENCRYPT",
+        "maxKeySize": 128
+      },
+      "bind": {
+        "operation": "src"
+      }
+    },
+    {
+      "api": "TEE_AllocateOperation",
+      "args": {
+        "algorithm": "TEE_ALG_AES_CBC_NOPAD",
+        "mode": "TEE_MODE_ENCRYPT",
+        "maxKeySize": 128
+      },
+      "bind": {
+        "operation": "dst"
+      }
+    },
+    {
+      "api": "TEE_GetOperationInfo",
+      "args": {
+        "operation": {
+          "ref": "src"
+        }
+      }
+    },
+    {
+      "api": "TEE_CopyOperation",
+      "args": {
+        "dstOperation": {
+          "ref": "dst"
+        },
+        "srcOperation": {
+          "ref": "src"
+        }
+      }
+    },
+    {
+      "api": "TEE_GetOperationInfo",
+      "args": {
+        "operation": {
+          "ref": "dst"
+        }
+      }
+    }
+  ]
+}

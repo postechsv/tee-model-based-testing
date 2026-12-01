@@ -1,0 +1,485 @@
+--- GP 1.3.1 section 6.2.2: FreeOperation(TEE_HANDLE_NULL) does nothing.
+--- This module selects a public projection: a live operation's Info result,
+--- the NULL free call, and a second Info of the same operation. API response
+--- correctness and equality of the Info fields belong to the Python oracle.
+
+omod MBT-TOY-TEST-OPERATION-NULL-NOOP is
+  pr MBT-REQ-OBJECTIVE .
+
+  --- Profile JSON: GetOperationInfo({operation:{ref:"op"}}),
+  --- FreeOperation({operation:null}), GetOperationInfo({operation:{ref:"op"}}).
+  --- Meaning: candidate code to named GP call, supplied by the Profile module.
+  op mbtOperationNullInput : Nat -> MbtStep .
+
+  op mbtOperationNullTarget : Int -> Prop [ctor] .
+  op reachOperationNull : Int -> Formula .
+
+  vars BEFORECODE CALLCODE AFTERCODE : Nat .
+  var WATCH SLOT : Int .
+  vars CODES : MbtCodes .
+  vars EVENTS : MbtTrace .
+  vars BEFOREOBS CALLOBS AFTEROBS : MbtObservation .
+  var STEP : MbtStep .
+  var VALUE : MbtValue .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var ALGO : Algorithm .
+  var OC : OpClass .
+  var MODE : Mode .
+  vars DIGEST MAXSIZE KEYSIZE USAGE FLAGS : Nat .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtOperationNullRefSlot : MbtValue -> Int .
+  eq mbtOperationNullRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtOperationNullRefSlot(VALUE) = -2 [owise] .
+
+  op mbtOperationNullInfoSlot : MbtStep -> Int .
+  eq mbtOperationNullInfoSlot(
+       mbtInvoke(GetOperationInfo, mbtArgs(ARGS), OUTPUT)) =
+    mbtOperationNullRefSlot(mbtArgValue("operation", ARGS)) .
+  eq mbtOperationNullInfoSlot(STEP) = -2 [owise] .
+
+  op mbtOperationNullCall : MbtStep -> Bool .
+  eq mbtOperationNullCall(
+       mbtInvoke(FreeOperation, mbtArgs(ARGS), OUTPUT)) =
+    (mbtArgValue("operation", ARGS) == mbtRef(-1)) .
+  eq mbtOperationNullCall(STEP) = false [owise] .
+
+  op mbtOperationNullBefore : MbtObservation -> Bool .
+  eq mbtOperationNullBefore(mbtOperationInfo(noReturnCode, ALGO, OC,
+       MODE, DIGEST, MAXSIZE, KEYSIZE, USAGE, FLAGS)) = true .
+  eq mbtOperationNullBefore(BEFOREOBS) = false [owise] .
+
+  --- The abnormal branch records a potentially violated NULL contract.
+  --- No Panic or error is demanded as a precondition for objective reachability.
+  op mbtOperationNullEarly : MbtCodes MbtTrace Int -> Bool .
+  eq mbtOperationNullEarly(
+       mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), WATCH) =
+    (WATCH >= 0) and
+    (mbtOperationNullInfoSlot(mbtOperationNullInput(BEFORECODE)) == WATCH) and
+    mbtOperationNullBefore(BEFOREOBS) and
+    mbtOperationNullCall(mbtOperationNullInput(CALLCODE)) and
+    (CALLOBS =/= mbtReturned(noReturnCode)) .
+  eq mbtOperationNullEarly(CODES, EVENTS, WATCH) = false [owise] .
+
+  --- A normal call requires a following same-handle Info probe. Its *result*
+  --- is deliberately unconstrained here and checked independently on OP-TEE.
+  op mbtOperationNullPost : MbtCodes MbtTrace Int -> Bool .
+  eq mbtOperationNullPost(
+       mbtCode(AFTERCODE, mbtCode(CALLCODE,
+         mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(mbtReturned(noReturnCode),
+         mbtEvent(BEFOREOBS, EVENTS))), WATCH) =
+    (WATCH >= 0) and
+    (mbtOperationNullInfoSlot(mbtOperationNullInput(BEFORECODE)) == WATCH) and
+    mbtOperationNullBefore(BEFOREOBS) and
+    mbtOperationNullCall(mbtOperationNullInput(CALLCODE)) and
+    (mbtOperationNullInfoSlot(mbtOperationNullInput(AFTERCODE)) == WATCH) .
+  eq mbtOperationNullPost(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtOperationNullTarget(WATCH) =
+    not WASBLOCKED and
+    (mbtOperationNullEarly(mbtReqReverseCodes(CODES), EVENTS, WATCH) or
+     mbtOperationNullPost(mbtReqReverseCodes(CODES), EVENTS, WATCH)) .
+  eq CFG |= mbtOperationNullTarget(WATCH) = false [owise] .
+  eq reachOperationNull(WATCH) = <> mbtOperationNullTarget(WATCH) .
+endom
+
+
+
+--- Shared candidate-code bridge for source-backed Chapter 6 objectives.
+--- The Profile module supplies only mbtCryptoContractInput equations; the
+--- existing crypto-history helpers can then inspect the same public calls.
+omod MBT-CRYPTO-CONTRACT-COMMON is
+  pr MBT-TOY-TEST-CRYPTO-COMMON .
+  op mbtCryptoContractInput : Nat -> MbtStep .
+  var CODE : Nat .
+  eq mbtCryptoInput(CODE) = mbtCryptoContractInput(CODE) .
+endom
+
+--- GP 1.3.1 section 6.2.7 Return Code: two identical object handles require
+--- TEE_ERROR_SECURITY when both refer to a valid initialized compatible key.
+--- The target only reaches that raw response. The Python oracle checks its code.
+omod MBT-TOY-TEST-OPERATION-SAME-KEY is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtSameKeyTarget : Int Int -> Prop [ctor] .
+  op reachSameKey : Int Int -> Formula .
+
+  var CODE : Nat .
+  vars WATCH KEY : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtSameKeyProtocol : MbtCodes MbtTrace Int Int -> Bool .
+  eq mbtSameKeyProtocol(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS),
+       WATCH, KEY) =
+    (WATCH >= 0) and (KEY >= 0) and
+    (mbtCryptoArgSlot(SetOperationKey2, "operation",
+       mbtCryptoContractInput(CODE)) == WATCH) and
+    (mbtCryptoArgSlot(SetOperationKey2, "key1",
+       mbtCryptoContractInput(CODE)) == KEY) and
+    (mbtCryptoArgSlot(SetOperationKey2, "key2",
+       mbtCryptoContractInput(CODE)) == KEY) and
+    mbtCryptoBefore(SetOperationKey2, mbtCryptoContractInput(CODE),
+      CODES, EVENTS, WATCH) .
+  eq mbtSameKeyProtocol(CODES, EVENTS, WATCH, KEY) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtSameKeyTarget(WATCH, KEY) =
+    not WASBLOCKED and
+    mbtSameKeyProtocol(mbtCryptoReverse(CODES), EVENTS, WATCH, KEY) .
+  eq CFG |= mbtSameKeyTarget(WATCH, KEY) = false [owise] .
+  eq reachSameKey(WATCH, KEY) = <> mbtSameKeyTarget(WATCH, KEY) .
+endom
+
+--- GP 1.3.1 section 6.2.8 Panic Reasons: CopyOperation with different
+--- source/destination modes panics. The Profile binding validates the mode
+--- mismatch; this target records two allocated handles and the raw Copy call.
+omod MBT-TOY-TEST-OPERATION-COPY-INCOMPATIBLE is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtCopyIncompatibleTarget : Int Int -> Prop [ctor] .
+  op reachCopyIncompatible : Int Int -> Formula .
+
+  var CODE : Nat .
+  vars DST SRC : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtCopyIncompatibleProtocol : MbtCodes MbtTrace Int Int -> Bool .
+  eq mbtCopyIncompatibleProtocol(mbtCode(CODE, CODES),
+       mbtEvent(OBS, EVENTS), DST, SRC) =
+    (DST >= 0) and (SRC >= 0) and (DST =/= SRC) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation",
+       mbtCryptoContractInput(CODE)) == DST) and
+    (mbtCryptoArgSlot(CopyOperation, "srcOperation",
+       mbtCryptoContractInput(CODE)) == SRC) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, DST) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, SRC) .
+  eq mbtCopyIncompatibleProtocol(CODES, EVENTS, DST, SRC) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtCopyIncompatibleTarget(DST, SRC) =
+    not WASBLOCKED and
+    mbtCopyIncompatibleProtocol(mbtCryptoReverse(CODES), EVENTS, DST, SRC) .
+  eq CFG |= mbtCopyIncompatibleTarget(DST, SRC) = false [owise] .
+  eq reachCopyIncompatible(DST, SRC) = <> mbtCopyIncompatibleTarget(DST, SRC) .
+endom
+
+--- GP 1.3.1 section 6.2.8 Panic Reasons: the source operation has an
+--- installed key larger than the destination maximum. The Profile binding
+--- validates the size inequality; this goal reaches the raw Copy response.
+omod MBT-TOY-TEST-OPERATION-COPY-OVERSIZE is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtCopyOversizeTarget : Int Int -> Prop [ctor] .
+  op reachCopyOversize : Int Int -> Formula .
+
+  var CODE : Nat .
+  vars DST SRC : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtCopyOversizeProtocol : MbtCodes MbtTrace Int Int -> Bool .
+  eq mbtCopyOversizeProtocol(mbtCode(CODE, CODES),
+       mbtEvent(OBS, EVENTS), DST, SRC) =
+    (DST >= 0) and (SRC >= 0) and (DST =/= SRC) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation",
+       mbtCryptoContractInput(CODE)) == DST) and
+    (mbtCryptoArgSlot(CopyOperation, "srcOperation",
+       mbtCryptoContractInput(CODE)) == SRC) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, DST) and
+    mbtCryptoKeySet(CODES, EVENTS, SRC) .
+  eq mbtCopyOversizeProtocol(CODES, EVENTS, DST, SRC) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtCopyOversizeTarget(DST, SRC) =
+    not WASBLOCKED and
+    mbtCopyOversizeProtocol(mbtCryptoReverse(CODES), EVENTS, DST, SRC) .
+  eq CFG |= mbtCopyOversizeTarget(DST, SRC) = false [owise] .
+  eq reachCopyOversize(DST, SRC) = <> mbtCopyOversizeTarget(DST, SRC) .
+endom
+
+--- GP 1.3.1 section 6.2.3 Description: operation information reflects the
+--- allocated algorithm, mode, maximum key size, class, key state and usage.
+--- The target reaches a public Info response on an allocated operation; the
+--- independent oracle checks those fields and skips undefined digestLength.
+omod MBT-TOY-TEST-OPERATION-INFO-INITIAL is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtOperationInfoInitialTarget : Int -> Prop [ctor] .
+  op reachOperationInfoInitial : Int -> Formula .
+
+  var CODE : Nat .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtOperationInfoInitialProtocol : MbtCodes MbtTrace Int -> Bool .
+  eq mbtOperationInfoInitialProtocol(mbtCode(CODE, CODES),
+       mbtEvent(OBS, EVENTS), WATCH) =
+    (WATCH >= 0) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(CODE)) == WATCH) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) .
+  eq mbtOperationInfoInitialProtocol(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtOperationInfoInitialTarget(WATCH) =
+    not WASBLOCKED and
+    mbtOperationInfoInitialProtocol(mbtCryptoReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtOperationInfoInitialTarget(WATCH) = false [owise] .
+  eq reachOperationInfoInitial(WATCH) = <> mbtOperationInfoInitialTarget(WATCH) .
+endom
+
+--- GP 1.3.1 section 6.2.8 Description: a compatible CopyOperation copies
+--- source state and key material into destination. This objective selects a
+--- keyed source's public Info, the raw Copy call, and destination Info.
+--- Key-byte equality cannot be observed here and remains an unbound clause.
+omod MBT-TOY-TEST-OPERATION-COPY-SUCCESS is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtCopySuccessTarget : Int Int -> Prop [ctor] .
+  op reachCopySuccess : Int Int -> Formula .
+
+  vars BEFORECODE COPYCODE AFTERCODE : Nat .
+  vars DST SRC : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS COPYOBS AFTEROBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+  var ALGO : Algorithm .
+  var OC : OpClass .
+  var MODE : Mode .
+  vars DIGEST MAXSIZE KEYSIZE USAGE FLAGS : Nat .
+
+  op mbtCopySuccessBefore : MbtObservation -> Bool .
+  eq mbtCopySuccessBefore(mbtOperationInfo(noReturnCode, ALGO, OC,
+       MODE, DIGEST, MAXSIZE, KEYSIZE, USAGE, FLAGS)) = true .
+  eq mbtCopySuccessBefore(BEFOREOBS) = false [owise] .
+
+  op mbtCopySuccessProtocol : MbtCodes MbtTrace Int Int -> Bool .
+  op mbtCopySuccessEarly : MbtCodes MbtTrace Int Int -> Bool .
+  eq mbtCopySuccessEarly(
+       mbtCode(COPYCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(COPYOBS, mbtEvent(BEFOREOBS, EVENTS)), DST, SRC) =
+    (DST >= 0) and (SRC >= 0) and (DST =/= SRC) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(BEFORECODE)) == SRC) and
+    mbtCopySuccessBefore(BEFOREOBS) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation",
+       mbtCryptoContractInput(COPYCODE)) == DST) and
+    (mbtCryptoArgSlot(CopyOperation, "srcOperation",
+       mbtCryptoContractInput(COPYCODE)) == SRC) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, DST) and
+    mbtCryptoKeySet(CODES, EVENTS, SRC) and
+    (COPYOBS =/= mbtReturned(noReturnCode)) .
+  eq mbtCopySuccessEarly(CODES, EVENTS, DST, SRC) = false [owise] .
+
+  eq mbtCopySuccessProtocol(
+       mbtCode(AFTERCODE, mbtCode(COPYCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(COPYOBS,
+         mbtEvent(BEFOREOBS, EVENTS))), DST, SRC) =
+    (DST >= 0) and (SRC >= 0) and (DST =/= SRC) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(BEFORECODE)) == SRC) and
+    mbtCopySuccessBefore(BEFOREOBS) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation",
+       mbtCryptoContractInput(COPYCODE)) == DST) and
+    (mbtCryptoArgSlot(CopyOperation, "srcOperation",
+       mbtCryptoContractInput(COPYCODE)) == SRC) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(AFTERCODE)) == DST) and
+    (COPYOBS == mbtReturned(noReturnCode)) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, DST) and
+    mbtCryptoKeySet(CODES, EVENTS, SRC) .
+  eq mbtCopySuccessProtocol(CODES, EVENTS, DST, SRC) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtCopySuccessTarget(DST, SRC) =
+    not WASBLOCKED and
+    (mbtCopySuccessEarly(mbtCryptoReverse(CODES), EVENTS, DST, SRC) or
+     mbtCopySuccessProtocol(mbtCryptoReverse(CODES), EVENTS, DST, SRC)) .
+  eq CFG |= mbtCopySuccessTarget(DST, SRC) = false [owise] .
+  eq reachCopySuccess(DST, SRC) = <> mbtCopySuccessTarget(DST, SRC) .
+endom
+
+--- GP 1.3.1 section 6.2.8: compatible CopyOperation with no programmed
+--- source key. The public Info probes expose the source/destination state,
+--- while the independent oracle checks normal return and matching fields.
+--- This five-call partition does not establish copying of key material or
+--- clearing of an already-keyed destination.
+omod MBT-TOY-TEST-OPERATION-COPY-UNKEYED is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtCopyUnkeyedTarget : Int Int -> Prop [ctor] .
+  op reachCopyUnkeyed : Int Int -> Formula .
+
+  vars BEFORECODE COPYCODE AFTERCODE : Nat .
+  vars DST SRC : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  vars BEFOREOBS COPYOBS AFTEROBS : MbtObservation .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+  var ALGO : Algorithm .
+  var OC : OpClass .
+  var MODE : Mode .
+  vars DIGEST MAXSIZE KEYSIZE USAGE FLAGS : Nat .
+
+  op mbtCopyUnkeyedBefore : MbtObservation -> Bool .
+  eq mbtCopyUnkeyedBefore(mbtOperationInfo(noReturnCode, ALGO, OC,
+       MODE, DIGEST, MAXSIZE, KEYSIZE, USAGE, FLAGS)) = true .
+  eq mbtCopyUnkeyedBefore(BEFOREOBS) = false [owise] .
+
+  op mbtCopyUnkeyedEarly : MbtCodes MbtTrace Int Int -> Bool .
+  op mbtCopyUnkeyedProtocol : MbtCodes MbtTrace Int Int -> Bool .
+  eq mbtCopyUnkeyedEarly(
+       mbtCode(COPYCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(COPYOBS, mbtEvent(BEFOREOBS, EVENTS)), DST, SRC) =
+    (DST >= 0) and (SRC >= 0) and (DST =/= SRC) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(BEFORECODE)) == SRC) and
+    mbtCopyUnkeyedBefore(BEFOREOBS) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation",
+       mbtCryptoContractInput(COPYCODE)) == DST) and
+    (mbtCryptoArgSlot(CopyOperation, "srcOperation",
+       mbtCryptoContractInput(COPYCODE)) == SRC) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, DST) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, SRC) and
+    (COPYOBS =/= mbtReturned(noReturnCode)) .
+  eq mbtCopyUnkeyedEarly(CODES, EVENTS, DST, SRC) = false [owise] .
+
+  eq mbtCopyUnkeyedProtocol(
+       mbtCode(AFTERCODE, mbtCode(COPYCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(COPYOBS,
+         mbtEvent(BEFOREOBS, EVENTS))), DST, SRC) =
+    (DST >= 0) and (SRC >= 0) and (DST =/= SRC) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(BEFORECODE)) == SRC) and
+    mbtCopyUnkeyedBefore(BEFOREOBS) and
+    (mbtCryptoArgSlot(CopyOperation, "dstOperation",
+       mbtCryptoContractInput(COPYCODE)) == DST) and
+    (mbtCryptoArgSlot(CopyOperation, "srcOperation",
+       mbtCryptoContractInput(COPYCODE)) == SRC) and
+    (mbtCryptoArgSlot(GetOperationInfo, "operation",
+       mbtCryptoContractInput(AFTERCODE)) == DST) and
+    (COPYOBS == mbtReturned(noReturnCode)) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, DST) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, SRC) .
+  eq mbtCopyUnkeyedProtocol(CODES, EVENTS, DST, SRC) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtCopyUnkeyedTarget(DST, SRC) =
+    not WASBLOCKED and
+    (mbtCopyUnkeyedEarly(mbtCryptoReverse(CODES), EVENTS, DST, SRC) or
+     mbtCopyUnkeyedProtocol(mbtCryptoReverse(CODES), EVENTS, DST, SRC)) .
+  eq CFG |= mbtCopyUnkeyedTarget(DST, SRC) = false [owise] .
+  eq reachCopyUnkeyed(DST, SRC) = <> mbtCopyUnkeyedTarget(DST, SRC) .
+endom
+
+--- GP 1.3.1 sections 3.4.4, 6.1.3 and 6.2.4: a live operation queried
+--- with zero bytes or just the 32-byte header must return SHORT_BUFFER and
+--- the required byte count. The driver abstracts either byte capacity to
+--- zero keyInformation slots (mbtNat(0)). The target selects the call;
+--- the independent oracle checks its actual response and returned size.
+omod MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-SHORT is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtOperationInfoMultipleShortTarget : Int -> Prop [ctor] .
+  op reachOperationInfoMultipleShort : Int -> Formula .
+
+  var CODE : Nat .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var STEP : MbtStep .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtInfoMultipleNoKeyCapacity : MbtStep -> Bool .
+  eq mbtInfoMultipleNoKeyCapacity(
+       mbtInvoke(GetOperationInfoMultiple, mbtArgs(ARGS), OUTPUT)) =
+    (mbtArgValue("operationSize", ARGS) == mbtNat(0)) .
+  eq mbtInfoMultipleNoKeyCapacity(STEP) = false [owise] .
+
+  op mbtOperationInfoMultipleShortProtocol : MbtCodes MbtTrace Int -> Bool .
+  eq mbtOperationInfoMultipleShortProtocol(mbtCode(CODE, CODES),
+       mbtEvent(OBS, EVENTS), WATCH) =
+    (WATCH >= 0) and
+    (mbtCryptoArgSlot(GetOperationInfoMultiple, "operation",
+       mbtCryptoContractInput(CODE)) == WATCH) and
+    mbtInfoMultipleNoKeyCapacity(mbtCryptoContractInput(CODE)) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) .
+  eq mbtOperationInfoMultipleShortProtocol(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtOperationInfoMultipleShortTarget(WATCH) =
+    not WASBLOCKED and
+    mbtOperationInfoMultipleShortProtocol(
+      mbtCryptoReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtOperationInfoMultipleShortTarget(WATCH) = false [owise] .
+  eq reachOperationInfoMultipleShort(WATCH) =
+    <> mbtOperationInfoMultipleShortTarget(WATCH) .
+endom
+
+--- GP 1.3.1 sections 3.4.4, 6.1.3 and 6.2.4: a full-capacity
+--- GetOperationInfoMultiple query returns public operation and key metadata.
+--- Profile bytes 40 (one key) and 48 (two keys) become mbtNat(1/2) slots.
+--- The objective selects a live-handle call; the independent oracle checks
+--- success, exact returned byte count, and all defined public fields.
+omod MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-FULL is
+  pr MBT-CRYPTO-CONTRACT-COMMON .
+  op mbtOperationInfoMultipleFullTarget : Int -> Prop [ctor] .
+  op reachOperationInfoMultipleFull : Int -> Formula .
+
+  var CODE : Nat .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var STEP : MbtStep .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var WASBLOCKED : Bool .
+  var CFG : Configuration .
+
+  op mbtInfoMultipleKeyCapacity : MbtStep -> Bool .
+  eq mbtInfoMultipleKeyCapacity(
+       mbtInvoke(GetOperationInfoMultiple, mbtArgs(ARGS), OUTPUT)) =
+    (mbtArgValue("operationSize", ARGS) == mbtNat(1)) or
+    (mbtArgValue("operationSize", ARGS) == mbtNat(2)) .
+  eq mbtInfoMultipleKeyCapacity(STEP) = false [owise] .
+
+  op mbtOperationInfoMultipleFullProtocol : MbtCodes MbtTrace Int -> Bool .
+  eq mbtOperationInfoMultipleFullProtocol(mbtCode(CODE, CODES),
+       mbtEvent(OBS, EVENTS), WATCH) =
+    (WATCH >= 0) and
+    (mbtCryptoArgSlot(GetOperationInfoMultiple, "operation",
+       mbtCryptoContractInput(CODE)) == WATCH) and
+    mbtInfoMultipleKeyCapacity(mbtCryptoContractInput(CODE)) and
+    mbtCryptoOperationAllocated(CODES, EVENTS, WATCH) .
+  eq mbtOperationInfoMultipleFullProtocol(CODES, EVENTS, WATCH) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, WASBLOCKED, CFG) |=
+       mbtOperationInfoMultipleFullTarget(WATCH) =
+    not WASBLOCKED and
+    mbtOperationInfoMultipleFullProtocol(
+      mbtCryptoReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtOperationInfoMultipleFullTarget(WATCH) = false [owise] .
+  eq reachOperationInfoMultipleFull(WATCH) =
+    <> mbtOperationInfoMultipleFullTarget(WATCH) .
+endom

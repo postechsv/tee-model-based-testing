@@ -1,0 +1,40 @@
+--- GP 1.3.1 section 6.3.3: exercise a full SHA-256 extraction from
+--- an initial digest operation. The actual return, length and bytes are checked
+--- by the independent GP oracle, not fixed in this input-pattern goal.
+
+omod MBT-DIGEST-EXTRACT-GOAL is
+  pr MBT-DIGEST-GOAL-COMMON .
+
+  op mbtDigestExtractTarget : -> Prop [ctor] .
+  op reachDigestExtract : -> Formula .
+  op mbtExtractSlot : MbtStep -> Int .
+  op mbtExtractObserved : MbtCodes MbtTrace -> Bool .
+
+  var CODE : Nat .
+  var SLOT : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var OBS : MbtObservation .
+  var STEP : MbtStep .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtExtractSlot(mbtInvoke(DigestExtract, mbtArgs(ARGS), OUTPUT)) =
+    if mbtAsNat(mbtArgValue("hashLen", ARGS)) >= 32
+      then mbtDigestRefSlot(mbtArgValue("operation", ARGS))
+      else -2 fi .
+  eq mbtExtractSlot(STEP) = -2 [owise] .
+
+  eq mbtExtractObserved(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS)) =
+    mbtExtractSlot(mbtDigestInput(CODE)) >= 0 .
+  eq mbtExtractObserved(CODES, EVENTS) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtDigestExtractTarget =
+    not BLOCKED and
+    mbtExtractObserved(mbtDigestReverseCodes(CODES), EVENTS) .
+  eq CFG |= mbtDigestExtractTarget = false [owise] .
+  eq reachDigestExtract = <> mbtDigestExtractTarget .
+endom

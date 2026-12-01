@@ -1,0 +1,157 @@
+--- GP 1.3.1 source-backed Panic goals.  These propositions select a call
+--- fixture; the actual Panic assertion belongs to source_panic_requirement.py.
+--- In particular, no target below requires a Panic observation to become
+--- reachable.  This keeps a future non-Panic implementation testable.
+
+omod MBT-SOURCE-PANIC-COMMON is
+  pr MBT-TOY-TEST-COMMON .
+
+  --- The generated Profile module supplies one equation per candidate code.
+  op mbtSourcePanicInput : Nat -> MbtStep .
+  op mbtSPReverse : MbtCodes -> MbtCodes .
+  op mbtSPOutputSlot : String MbtOutputs -> Int .
+  op mbtSPObjectAlloc128 : MbtStep Int -> Bool .
+  op mbtSPGenerate : MbtStep Int Nat -> Bool .
+  op mbtSPOperationAlloc128 : MbtStep Int -> Bool .
+  op mbtSPResetOperation : MbtStep Int -> Bool .
+
+  vars CODE SIZE : Nat .
+  vars WATCH SLOT : Int .
+  vars NAME OTHERNAME : String .
+  var CODES : MbtCodes .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var STEP : MbtStep .
+
+  eq mbtSPReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtSPReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtSPReverse(CODES), CODE) .
+
+  eq mbtSPOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtSPOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtSPOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtSPOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  eq mbtSPObjectAlloc128(
+       mbtInvoke(AllocateTransientObject, mbtArgs(ARGS),
+         mbtBind(OUTPUTS)), WATCH) =
+    (WATCH >= 0) and
+    (mbtSPOutputSlot("object", OUTPUTS) == WATCH) and
+    (mbtArgValue("objectType", ARGS) == mbtType(typeAes)) and
+    (mbtArgValue("maxObjectSize", ARGS) == mbtNat(128)) .
+  eq mbtSPObjectAlloc128(STEP, WATCH) = false [owise] .
+
+  eq mbtSPGenerate(mbtInvoke(GenerateKey, mbtArgs(ARGS), OUTPUT),
+       WATCH, SIZE) =
+    (WATCH >= 0) and
+    (mbtArgValue("object", ARGS) == mbtRef(WATCH)) and
+    (mbtArgValue("keySize", ARGS) == mbtNat(SIZE)) and
+    (mbtArgValue("params", ARGS) ==
+      mbtAttributes((empty).Set{CryptoAttribute})) .
+  eq mbtSPGenerate(STEP, WATCH, SIZE) = false [owise] .
+
+  eq mbtSPOperationAlloc128(
+       mbtInvoke(allocOperation, mbtArgs(ARGS), mbtBind(OUTPUTS)),
+       WATCH) =
+    (WATCH >= 0) and
+    (mbtSPOutputSlot("operation", OUTPUTS) == WATCH) and
+    (mbtArgValue("algorithm", ARGS) == mbtAlgorithm(algAesCbcNopad)) and
+    (mbtArgValue("mode", ARGS) == mbtMode(modeEncrypt)) and
+    (mbtArgValue("maxKeySize", ARGS) == mbtNat(128)) .
+  eq mbtSPOperationAlloc128(STEP, WATCH) = false [owise] .
+
+  eq mbtSPResetOperation(
+       mbtInvoke(resetOperation, mbtArgs(ARGS), OUTPUT), WATCH) =
+    (WATCH >= 0) and
+    (mbtArgValue("operation", ARGS) == mbtRef(WATCH)) .
+  eq mbtSPResetOperation(STEP, WATCH) = false [owise] .
+
+endom
+
+--- GP 5.6.7, p.156: GenerateKey on an already initialized transient object
+--- must Panic.  The first successful GenerateKey establishes the state.  The
+--- second call's result is deliberately unconstrained by this LTL target.
+omod MBT-SOURCE-GENERATE-REPEATED-GOAL is
+  pr MBT-SOURCE-PANIC-COMMON .
+  op mbtGenerateRepeatedTarget : Int -> Prop [ctor] .
+  op reachGenerateRepeated : Int -> Formula .
+  op mbtGenerateRepeatedPattern : MbtCodes MbtTrace Int -> Bool .
+  vars ALLOC FIRST SECOND : Nat .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var RESULT : MbtObservation .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+  eq mbtGenerateRepeatedPattern(
+       mbtCode(SECOND, mbtCode(FIRST, mbtCode(ALLOC, CODES))),
+       mbtEvent(RESULT, mbtEvent(mbtReturned(success),
+         mbtEvent(mbtReturned(success), EVENTS))), WATCH) =
+    mbtSPObjectAlloc128(mbtSourcePanicInput(ALLOC), WATCH) and
+    mbtSPGenerate(mbtSourcePanicInput(FIRST), WATCH, 128) and
+    mbtSPGenerate(mbtSourcePanicInput(SECOND), WATCH, 128) .
+  eq mbtGenerateRepeatedPattern(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtGenerateRepeatedTarget(WATCH) =
+    not BLOCKED and
+    mbtGenerateRepeatedPattern(mbtSPReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtGenerateRepeatedTarget(WATCH) = false [owise] .
+  eq reachGenerateRepeated(WATCH) = <> mbtGenerateRepeatedTarget(WATCH) .
+endom
+
+--- GP 5.6.7, p.156: a keySize exceeding a valid AES-128 container's
+--- maximum must Panic.  The target call's observed result is unconstrained.
+omod MBT-SOURCE-GENERATE-OVERSIZED-GOAL is
+  pr MBT-SOURCE-PANIC-COMMON .
+  op mbtGenerateOversizedTarget : Int -> Prop [ctor] .
+  op reachGenerateOversized : Int -> Formula .
+  op mbtGenerateOversizedPattern : MbtCodes MbtTrace Int -> Bool .
+  vars ALLOC CALL : Nat .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var RESULT : MbtObservation .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+  eq mbtGenerateOversizedPattern(
+       mbtCode(CALL, mbtCode(ALLOC, CODES)),
+       mbtEvent(RESULT, mbtEvent(mbtReturned(success), EVENTS)), WATCH) =
+    mbtSPObjectAlloc128(mbtSourcePanicInput(ALLOC), WATCH) and
+    mbtSPGenerate(mbtSourcePanicInput(CALL), WATCH, 256) .
+  eq mbtGenerateOversizedPattern(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtGenerateOversizedTarget(WATCH) =
+    not BLOCKED and
+    mbtGenerateOversizedPattern(mbtSPReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtGenerateOversizedTarget(WATCH) = false [owise] .
+  eq reachGenerateOversized(WATCH) = <> mbtGenerateOversizedTarget(WATCH) .
+endom
+
+--- GP 6.2.5, p.194: ResetOperation before any key has been set must Panic.
+--- A successful AES-CBC allocation establishes a fresh unkeyed operation.
+omod MBT-SOURCE-RESET-UNKEYED-GOAL is
+  pr MBT-SOURCE-PANIC-COMMON .
+  op mbtResetUnkeyedTarget : Int -> Prop [ctor] .
+  op reachResetUnkeyed : Int -> Formula .
+  op mbtResetUnkeyedPattern : MbtCodes MbtTrace Int -> Bool .
+  vars ALLOC CALL : Nat .
+  var WATCH : Int .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var RESULT : MbtObservation .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+  eq mbtResetUnkeyedPattern(
+       mbtCode(CALL, mbtCode(ALLOC, CODES)),
+       mbtEvent(RESULT, mbtEvent(mbtReturned(success), EVENTS)), WATCH) =
+    mbtSPOperationAlloc128(mbtSourcePanicInput(ALLOC), WATCH) and
+    mbtSPResetOperation(mbtSourcePanicInput(CALL), WATCH) .
+  eq mbtResetUnkeyedPattern(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+       mbtResetUnkeyedTarget(WATCH) =
+    not BLOCKED and
+    mbtResetUnkeyedPattern(mbtSPReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtResetUnkeyedTarget(WATCH) = false [owise] .
+  eq reachResetUnkeyed(WATCH) = <> mbtResetUnkeyedTarget(WATCH) .
+endom

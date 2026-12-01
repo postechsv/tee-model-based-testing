@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "binding_policy": {"default": "require-bound", "handle": "require-bound"},
+  "max_api_calls": 3,
+  "max_cases": 1,
+  "candidates": [
+    {"api": "TEE_AllocateTransientObject", "args": {"objectType": "TEE_TYPE_AES", "maxObjectSize": 128}, "bind": {"object": "x"}},
+    {"api": "TEE_PopulateTransientObject", "args": {"object": {"ref": "x"}, "attrs": [{"id": "TEE_ATTR_SECRET_VALUE", "hex": "000102030405060708090a0b0c0d0e0f"}]}, "after": {"source_buffer": "overwrite_release"}},
+    {"api": "TEE_GetObjectBufferAttribute", "args": {"object": {"ref": "x"}, "attributeID": "TEE_ATTR_SECRET_VALUE"}}
+  ]
+}

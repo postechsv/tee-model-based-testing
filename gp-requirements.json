@@ -31,19 +31,19 @@
     "function_index": 155,
     "obligation_cards": 927,
     "excluded_supporting_records": 26,
-    "directly_structured_cards": 11,
-    "unstructured_cards": 916,
+    "directly_structured_cards": 34,
+    "unstructured_cards": 893,
     "part_counts_pending": true,
     "verified_part_counts": {
-      "Panic Reasons": 197,
-      "Return Code": 78,
+      "Panic Reasons": 199,
+      "Return Code": 79,
       "Parameters": 12,
-      "Description": 52,
+      "Description": 63,
       "Return Value": 3,
       "Memory Allocation and Size of Objects": 34,
       "Error Handling and Parameter Checking": 30
     },
-    "unresolved_part_count": 521
+    "unresolved_part_count": 507
   },
   "functions": [
     {
@@ -7949,17 +7949,152 @@
           132,
           133
         ],
+        "text": "The TEE_GetObjectInfo1 function returns the characteristics of an object. It fills in the following fields in the structure TEE_ObjectInfo (section 5.3.2):",
+        "part": "Description",
         "evidence": [
           {
             "section": "5.5.1",
             "page": 132,
             "heading": "TEE_GetObjectInfo1",
             "pdf_text_line": 7
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 13,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 15,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 16,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 20,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 22,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 25,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 29,
+            "clause_page": 132
+          },
+          {
+            "section": "5.5.1",
+            "page": 132,
+            "heading": "Description",
+            "api_extract_line": 11,
+            "api_clause_line": 30,
+            "clause_page": 132
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "object_state": "uninitialized_AES_transient"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "object": "x"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "The valid object information call succeeds."
+        },
+        {
+          "id": "type",
+          "kind": "object_type_reported",
+          "paraphrase": "objectType matches the created object's type."
+        },
+        {
+          "id": "max_size",
+          "kind": "max_object_size_reported",
+          "paraphrase": "maxObjectSize matches the transient allocation parameter."
+        },
+        {
+          "id": "object_size",
+          "kind": "object_size_reported",
+          "paraphrase": "An uninitialized object has size zero."
+        },
+        {
+          "id": "usage",
+          "kind": "object_usage_reported",
+          "paraphrase": "The current usage bit vector is reported."
+        },
+        {
+          "id": "data_size",
+          "kind": "transient_data_size_zero",
+          "paraphrase": "A transient object's dataSize is zero."
+        },
+        {
+          "id": "data_position",
+          "kind": "transient_data_position_zero",
+          "paraphrase": "A transient object's dataPosition is zero."
+        },
+        {
+          "id": "handle_flags",
+          "kind": "object_handle_flags_reported",
+          "paraphrase": "The documented handle flags are reported."
+        }
+      ],
+      "variants": {
+        "aes_bits": [
+          "128",
+          "192",
+          "256"
+        ]
+      },
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GetObjectInfo1-persistent_information",
@@ -9891,8 +10026,41 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [],
+      "deviation": "none",
+      "arguments": {
+        "object": null
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_void",
+          "paraphrase": "The void call returns normally."
+        },
+        {
+          "id": "state",
+          "kind": "state_unchanged",
+          "paraphrase": "Closing NULL has no effect."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetObjectInfo1",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetObjectInfo1",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_AllocateTransientObject-detected_other_error_panics",
@@ -9944,17 +10112,118 @@
           141,
           142
         ],
+        "text": "The TEE_AllocateTransientObject function allocates an uninitialized transient object, i.e. a container for attributes. Transient objects are used to hold a cryptographic object (key or key-pair).",
+        "part": "Description",
         "evidence": [
           {
             "section": "5.6.1",
             "page": 139,
             "heading": "TEE_AllocateTransientObject",
             "pdf_text_line": 6
+          },
+          {
+            "section": "5.6.1",
+            "page": 139,
+            "heading": "Description",
+            "api_extract_line": 12
+          },
+          {
+            "section": "5.6.1",
+            "page": 139,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 13,
+            "clause_page": 139
+          },
+          {
+            "section": "5.6.1",
+            "page": 139,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 20,
+            "clause_page": 139
+          },
+          {
+            "section": "5.6.1",
+            "page": 139,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 22,
+            "clause_page": 139
+          },
+          {
+            "section": "5.6.1",
+            "page": 139,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 35,
+            "clause_page": 139
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "object_type": "AES"
+        },
+        {
+          "max_object_size": [
+            128,
+            192,
+            256
+          ]
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "objectType": "TEE_TYPE_AES",
+        "maxObjectSize": "aes_bits"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "A valid AES container is allocated."
+        },
+        {
+          "id": "uninitialized",
+          "kind": "transient_initially_uninitialized",
+          "paraphrase": "The allocated container starts uninitialized."
+        },
+        {
+          "id": "usage",
+          "kind": "initial_usage_all_bits_set",
+          "paraphrase": "The initial key usage is 0xFFFFFFFF."
+        },
+        {
+          "id": "handle",
+          "kind": "allocated_handle_valid",
+          "paraphrase": "The returned object handle remains valid until deallocated."
+        }
+      ],
+      "variants": {
+        "aes_bits": [
+          "128",
+          "192",
+          "256"
+        ]
+      },
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetObjectInfo1",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetObjectInfo1",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_AllocateTransientObject-allocation_exhaustion",
@@ -11533,8 +11802,34 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "fixture": "separate_ta_instance"
+        },
+        {
+          "object_state": "source_uninitialized"
+        }
+      ],
+      "deviation": "state",
+      "arguments": {
+        "destObject": "dest",
+        "srcObject": "src"
+      },
+      "postcondition": [
+        {
+          "id": "terminal",
+          "kind": "panics",
+          "paraphrase": "The calling TA instance panics."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "terminal",
+          "kind": "ta_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_CopyObjectAttributes1-destination_initialized",
@@ -11570,8 +11865,34 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "fixture": "separate_ta_instance"
+        },
+        {
+          "object_state": "destination_initialized"
+        }
+      ],
+      "deviation": "state",
+      "arguments": {
+        "destObject": "dest",
+        "srcObject": "src"
+      },
+      "postcondition": [
+        {
+          "id": "terminal",
+          "kind": "panics",
+          "paraphrase": "The calling TA instance panics."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "terminal",
+          "kind": "ta_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_CopyObjectAttributes1-incompatible_type",
@@ -11719,17 +12040,103 @@
           151,
           152
         ],
+        "text": "The object usage of destObject is set to the bitwise AND of the current object usage of destObject and the object usage of srcObject.",
+        "part": "Description",
         "evidence": [
           {
             "section": "5.6.6",
             "page": 151,
             "heading": "TEE_CopyObjectAttributes1",
             "pdf_text_line": 4
+          },
+          {
+            "section": "5.6.6",
+            "page": 151,
+            "heading": "Description",
+            "api_extract_line": 12
+          },
+          {
+            "section": "5.6.6",
+            "page": 151,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 44,
+            "clause_page": 151
+          },
+          {
+            "section": "5.6.6",
+            "page": 151,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 14,
+            "clause_page": 151
+          },
+          {
+            "section": "5.6.6",
+            "page": 152,
+            "heading": "Return Code",
+            "api_extract_line": 64,
+            "api_clause_line": 65,
+            "clause_page": 152
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "srcObject": "initialized"
+        },
+        {
+          "destObject": "uninitialized_transient"
+        },
+        {
+          "source_destination": "compatible_type_and_size"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "destObject": "dest",
+        "srcObject": "src"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "TEE_SUCCESS"
+        },
+        {
+          "id": "attributes",
+          "kind": "attributes_copied",
+          "paraphrase": "Destination receives source attributes."
+        },
+        {
+          "id": "usage",
+          "kind": "usage_intersection",
+          "paraphrase": "Destination usage is prior destination usage AND source usage."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "source_before",
+          "api": "TEE_GetObjectInfo1",
+          "at": "before"
+        },
+        {
+          "id": "destination_before",
+          "api": "TEE_GetObjectInfo1",
+          "at": "before"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        },
+        {
+          "id": "destination_after",
+          "api": "TEE_GetObjectInfo1",
+          "at": "after"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_CopyObjectAttributes1-copy_independent_material",
@@ -11886,8 +12293,42 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "fixture": "separate_ta_instance"
+        },
+        {
+          "object_state": "initialized_transient"
+        }
+      ],
+      "deviation": "state",
+      "arguments": {
+        "object": "already_initialized",
+        "keySize": 128,
+        "params": []
+      },
+      "postcondition": [
+        {
+          "id": "terminal",
+          "kind": "panics",
+          "paraphrase": "The calling TA instance panics."
+        }
+      ],
+      "variants": {},
+      "applicability": {
+        "object_state": [
+          "invalid",
+          "persistent",
+          "initialized_transient"
+        ]
+      },
+      "observations": [
+        {
+          "id": "terminal",
+          "kind": "ta_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GenerateKey-unsupported_or_excessive_keysize",
@@ -11900,17 +12341,66 @@
           155,
           156
         ],
+        "text": "If keySize is not supported or is too large.",
+        "part": "Panic Reasons",
         "evidence": [
           {
             "section": "5.6.7",
             "page": 153,
             "heading": "TEE_GenerateKey",
             "pdf_text_line": 4
+          },
+          {
+            "section": "5.6.7",
+            "page": 156,
+            "heading": "Panic Reasons",
+            "api_extract_line": 183
+          },
+          {
+            "section": "5.6.7",
+            "page": 156,
+            "heading": "Panic Reasons",
+            "api_extract_line": 183,
+            "api_clause_line": 185,
+            "clause_page": 156
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "fixture": "separate_ta_instance"
+        },
+        {
+          "object_state": "uninitialized_AES_128_transient"
+        }
+      ],
+      "deviation": "value",
+      "arguments": {
+        "object": "x",
+        "keySize": 256,
+        "params": []
+      },
+      "postcondition": [
+        {
+          "id": "terminal",
+          "kind": "panics",
+          "paraphrase": "The calling TA instance panics."
+        }
+      ],
+      "variants": {
+        "reason": [
+          "unsupported_key_size",
+          "exceeds_allocated_maximum",
+          "variable_size_requires_zero"
+        ]
+      },
+      "observations": [
+        {
+          "id": "terminal",
+          "kind": "ta_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GenerateKey-mandatory_generation_parameter_missing",
@@ -12049,8 +12539,47 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "object_state": "uninitialized_AES_128_transient"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "object": "x",
+        "keySize": 128,
+        "params": []
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "Valid AES-128 generation succeeds."
+        },
+        {
+          "id": "material",
+          "kind": "generated_key_initializes_object",
+          "paraphrase": "The object receives randomly generated secret material."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetObjectInfo1",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetObjectInfo1",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GenerateKey-type_generation_simple_secret",
@@ -16361,8 +16890,42 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [],
+      "deviation": "none",
+      "arguments": {
+        "operation": null,
+        "paraphrase": "Pass TEE_HANDLE_NULL."
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_void",
+          "paraphrase": "The void call returns without terminating the TA."
+        },
+        {
+          "id": "state",
+          "kind": "state_unchanged",
+          "paraphrase": "The call does nothing."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetOperationInfo",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetOperationInfo",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GetOperationInfo-invalid_handle",
@@ -16447,17 +17010,128 @@
           190,
           191
         ],
+        "text": "The TEE_GetOperationInfo function returns information about an operation handle. It fills the following fields in the structure operationInfo (defined in section 6.2.1):",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.2.3",
             "page": 190,
             "heading": "TEE_GetOperationInfo",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 13,
+            "clause_page": 190
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 15,
+            "clause_page": 190
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 17,
+            "clause_page": 190
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 18,
+            "clause_page": 190
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 24,
+            "clause_page": 190
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 31,
+            "clause_page": 190
+          },
+          {
+            "section": "6.2.3",
+            "page": 190,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 35,
+            "clause_page": 190
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation_state": "freshly_allocated"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x"
+      },
+      "postcondition": [
+        {
+          "id": "allocation_fields",
+          "kind": "allocation_fields_reflected",
+          "paraphrase": "Algorithm, mode and maximum key size match allocation."
+        },
+        {
+          "id": "operation_class",
+          "kind": "operation_class_reported",
+          "paraphrase": "The class identifies the algorithm kind."
+        },
+        {
+          "id": "key_size",
+          "kind": "operation_key_size_reported",
+          "paraphrase": "A multiple-key operation reports zero keySize; GP §6.2.3 does not define the unset single-key value."
+        },
+        {
+          "id": "required_usage",
+          "kind": "required_key_usage_reported",
+          "paraphrase": "The required usage follows the algorithm and mode."
+        },
+        {
+          "id": "handle_state",
+          "kind": "operation_handle_flags_reported",
+          "paraphrase": "Defined initial flags are reported."
+        },
+        {
+          "id": "digest_length",
+          "kind": "digest_length_by_class",
+          "paraphrase": "Digest length follows its class; undefined for the selected AES ciphers."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GetOperationInfoMultiple-invalid_handle",
@@ -16542,17 +17216,152 @@
           192,
           193
         ],
+        "text": "The TEE_GetOperationInfoMultiple function returns information about an operation handle. It fills the following fields in the structure operationInfoMultiple (defined in section 6.1.3):",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.2.4",
             "page": 192,
             "heading": "TEE_GetOperationInfoMultiple",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 14,
+            "clause_page": 192
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 16,
+            "clause_page": 192
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 19,
+            "clause_page": 192
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 32,
+            "clause_page": 192
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 36,
+            "clause_page": 192
+          },
+          {
+            "section": "6.2.4",
+            "page": 192,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 39,
+            "clause_page": 192
+          },
+          {
+            "section": "6.2.4",
+            "page": 193,
+            "heading": "Return Code",
+            "api_extract_line": 67,
+            "api_clause_line": 68,
+            "clause_page": 193
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "fresh_AES_CBC_or_XTS"
+        },
+        {
+          "operationInfo_capacity": "exact_required_size"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x",
+        "operationSize": "40_or_48_bytes"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "The full information call succeeds."
+        },
+        {
+          "id": "allocation_fields",
+          "kind": "allocation_fields_reflected",
+          "paraphrase": "Algorithm, mode and maximum key size match allocation."
+        },
+        {
+          "id": "operation_class",
+          "kind": "operation_class_reported",
+          "paraphrase": "The operation class matches the cipher algorithm."
+        },
+        {
+          "id": "digest_length",
+          "kind": "digest_length_by_class",
+          "paraphrase": "Cipher digestLength is zero for this API."
+        },
+        {
+          "id": "handle_state",
+          "kind": "operation_handle_flags_reported",
+          "paraphrase": "The defined initial flags are reported."
+        },
+        {
+          "id": "operation_state",
+          "kind": "operation_state_reported",
+          "paraphrase": "The initial operation state is reported."
+        },
+        {
+          "id": "key_count",
+          "kind": "operation_key_count_reported",
+          "paraphrase": "One or two required keys are reported."
+        },
+        {
+          "id": "key_info",
+          "kind": "operation_key_information_reported",
+          "paraphrase": "Unset key size and required usage are reported for each key."
+        },
+        {
+          "id": "size",
+          "kind": "operation_info_size_reported",
+          "paraphrase": "The returned byte length equals the required structure size."
+        }
+      ],
+      "variants": {
+        "algorithm": [
+          "AES_CBC",
+          "AES_XTS"
+        ]
+      },
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_GetOperationInfoMultiple-short_structure",
@@ -16588,8 +17397,43 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "valid_AES_CBC_or_XTS"
+        },
+        {
+          "operationInfo_capacity": 0
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x",
+        "operationSize": 0
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_error_short_buffer",
+          "paraphrase": "An insufficient output buffer returns TEE_ERROR_SHORT_BUFFER."
+        }
+      ],
+      "variants": {
+        "key_count": [
+          "one",
+          "two"
+        ]
+      },
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        },
+        {
+          "id": "required_length",
+          "kind": "output_length"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_ResetOperation-invalid_or_key_unset",
@@ -16624,8 +17468,37 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "fixture": "separate_ta_instance"
+        }
+      ],
+      "deviation": "state",
+      "arguments": {
+        "operation": {
+          "invalid_or_key_unset": true
+        }
+      },
+      "postcondition": [
+        {
+          "id": "terminal",
+          "kind": "panics",
+          "paraphrase": "The calling TA instance panics."
+        }
+      ],
+      "variants": {
+        "reason": [
+          "invalid_handle",
+          "key_not_set"
+        ]
+      },
+      "observations": [
+        {
+          "id": "terminal",
+          "kind": "ta_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_ResetOperation-detected_failure",
@@ -16679,17 +17552,83 @@
         "pages": [
           194
         ],
+        "text": "For a multi-stage operation, the TEE_ResetOperation function resets the TEE_OperationHandle to the state after the initial TEE_AllocateOperation call with the addition of any keys which were configured subsequent to this so that the TEE_OperationHandle can be reused with the same keys.",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.2.5",
             "page": 194,
             "heading": "TEE_ResetOperation",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.2.5",
+            "page": 194,
+            "heading": "Description",
+            "api_extract_line": 10
+          },
+          {
+            "section": "6.2.5",
+            "page": 194,
+            "heading": "Description",
+            "api_extract_line": 10,
+            "api_clause_line": 11,
+            "clause_page": 194
+          },
+          {
+            "section": "6.2.5",
+            "page": 194,
+            "heading": "Description",
+            "api_extract_line": 10,
+            "api_clause_line": 17,
+            "clause_page": 194
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "keyed_multi_stage"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_void",
+          "paraphrase": "The reset call returns normally."
+        },
+        {
+          "id": "initial_state",
+          "kind": "operation_reset_to_initial",
+          "paraphrase": "The operation returns to its post-allocation state."
+        },
+        {
+          "id": "key",
+          "kind": "operation_key_preserved",
+          "paraphrase": "Configured key material is retained."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetOperationInfo",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetOperationInfo",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_SetOperationKey-invalid_key_or_operation",
@@ -16911,17 +17850,99 @@
           196,
           197
         ],
+        "text": "If key is set to TEE_HANDLE_NULL, then the operation key is cleared.",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.2.6",
             "page": 195,
             "heading": "TEE_SetOperationKey",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.2.6",
+            "page": 195,
+            "heading": "Description",
+            "api_extract_line": 12
+          },
+          {
+            "section": "6.2.6",
+            "page": 195,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 73,
+            "clause_page": 196
+          },
+          {
+            "section": "6.2.6",
+            "page": 195,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 74,
+            "clause_page": 196
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "live_initial_single_key"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x",
+        "key": null
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "TEE_SUCCESS"
+        },
+        {
+          "id": "key",
+          "kind": "operation_key_cleared",
+          "paraphrase": "The operation key is cleared; prior copied key material is destroyed; operation is initial."
+        },
+        {
+          "id": "material",
+          "kind": "prior_copied_key_material_destroyed",
+          "paraphrase": "The operation key is cleared; prior copied key material is destroyed; operation is initial."
+        },
+        {
+          "id": "state",
+          "kind": "operation_initial_after_clear",
+          "paraphrase": "The operation key is cleared; prior copied key material is destroyed; operation is initial."
+        }
+      ],
+      "variants": {
+        "prior_key": [
+          "present",
+          "absent"
+        ]
+      },
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetOperationInfoMultiple",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetOperationInfoMultiple",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        },
+        {
+          "id": "private_material",
+          "kind": "instrumented_memory_probe",
+          "at": "after"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_SetOperationKey2-invalid_pair",
@@ -17139,8 +18160,38 @@
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "initial_two_key_AES_XTS"
+        },
+        {
+          "key1": "initialized_AES"
+        },
+        {
+          "key2": "same_object_as_key1"
+        }
+      ],
+      "deviation": "unclassified",
+      "arguments": {
+        "operation": "op",
+        "key1": "key",
+        "key2": "key"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_error_security",
+          "paraphrase": "TEE_ERROR_SECURITY"
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_SetOperationKey2-install_pair",
@@ -17192,17 +18243,76 @@
         "pages": [
           200
         ],
+        "text": "If the algorithm or mode differ in dstOperation and srcOperation.",
+        "part": "Panic Reasons",
         "evidence": [
           {
             "section": "6.2.8",
             "page": 200,
             "heading": "TEE_CopyOperation",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Panic Reasons",
+            "api_extract_line": 31
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Panic Reasons",
+            "api_extract_line": 31,
+            "api_clause_line": 33,
+            "clause_page": 200
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Panic Reasons",
+            "api_extract_line": 31,
+            "api_clause_line": 34,
+            "clause_page": 200
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "dstOperation": "live"
+        },
+        {
+          "srcOperation": "live"
+        },
+        {
+          "compatibility": "algorithm_or_mode_mismatch_or_source_key_oversize"
+        }
+      ],
+      "deviation": "state",
+      "arguments": {
+        "dstOperation": "dst",
+        "srcOperation": "src"
+      },
+      "postcondition": [
+        {
+          "id": "terminal",
+          "kind": "panics",
+          "paraphrase": "The calling TA instance panics."
+        }
+      ],
+      "variants": {},
+      "applicability": {
+        "incompatibility": [
+          "algorithm_or_mode_mismatch",
+          "source_key_exceeds_destination_max"
+        ]
+      },
+      "observations": [
+        {
+          "id": "terminal",
+          "kind": "ta_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_CopyOperation-detected_failure",
@@ -17256,17 +18366,92 @@
         "pages": [
           200
         ],
+        "text": "The TEE_CopyOperation function copies an operation state from one operation handle into another operation handle. This also copies the key material associated with the source operation.",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.2.8",
             "page": 200,
             "heading": "TEE_CopyOperation",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Description",
+            "api_extract_line": 12
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 13,
+            "clause_page": 200
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 19,
+            "clause_page": 200
+          },
+          {
+            "section": "6.2.8",
+            "page": 200,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 20,
+            "clause_page": 200
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "source_destination": "compatible_open_operations"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "dstOperation": "dst",
+        "srcOperation": "src"
+      },
+      "postcondition": [
+        {
+          "id": "compatible_return",
+          "kind": "returns_void",
+          "paraphrase": "Compatible copy returns normally."
+        },
+        {
+          "id": "public_state_projection",
+          "kind": "operation_state_copied",
+          "paraphrase": "Public source operation state is copied to destination."
+        },
+        {
+          "id": "key_material_equality",
+          "kind": "key_material_copied",
+          "paraphrase": "Actual secret key material is copied."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "before",
+          "api": "TEE_GetOperationInfo",
+          "at": "before"
+        },
+        {
+          "id": "after",
+          "api": "TEE_GetOperationInfo",
+          "at": "after"
+        },
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_IsAlgorithmSupported-query_support",
@@ -17414,17 +18599,106 @@
         "pages": [
           203
         ],
+        "text": "The TEE_DigestUpdate function accumulates message data for hashing. The message does not have to",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.3.1",
             "page": 203,
             "heading": "TEE_DigestUpdate",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.3.1",
+            "page": 203,
+            "heading": "Description",
+            "api_extract_line": 12
+          },
+          {
+            "section": "6.3.1",
+            "page": 203,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 13,
+            "clause_page": 203
+          },
+          {
+            "section": "6.3.1",
+            "page": 203,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 14,
+            "clause_page": 203
+          },
+          {
+            "section": "6.3.1",
+            "page": 203,
+            "heading": "Description",
+            "api_extract_line": 12,
+            "api_clause_line": 15,
+            "clause_page": 203
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "live_digest_initial_or_active"
+        },
+        {
+          "input_length": "within_algorithm_maximum"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x",
+        "chunk": "bounded_message_partition"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_void",
+          "paraphrase": "void"
+        },
+        {
+          "id": "accumulation",
+          "kind": "message_prefix_accumulates_in_call_order",
+          "paraphrase": "The message prefix accumulates in call order; state becomes active."
+        },
+        {
+          "id": "active_state",
+          "kind": "operation_becomes_active",
+          "paraphrase": "The message prefix accumulates in call order; state becomes active."
+        },
+        {
+          "id": "partition",
+          "kind": "chunk_partition_invariant_digest",
+          "paraphrase": "Chunk partitioning does not change the eventual digest."
+        }
+      ],
+      "variants": {
+        "chunk": [
+          "empty",
+          "non_block_aligned",
+          "split"
+        ]
+      },
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        },
+        {
+          "id": "active_info",
+          "api": "TEE_GetOperationInfoMultiple",
+          "at": "after"
+        },
+        {
+          "id": "digest_probe",
+          "api": "TEE_DigestDoFinal",
+          "at": "after"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_DigestDoFinal-class_length_or_extracting_input",
@@ -17514,17 +18788,74 @@
         "pages": [
           204
         ],
+        "text": "The TEE_DigestDoFinal function finalizes the message digest operation and produces the message hash.",
+        "part": "Description",
         "evidence": [
           {
             "section": "6.3.2",
             "page": 204,
             "heading": "TEE_DigestDoFinal",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.3.2",
+            "page": 204,
+            "heading": "Description",
+            "api_extract_line": 13
+          },
+          {
+            "section": "6.3.2",
+            "page": 204,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 14,
+            "clause_page": 204
+          },
+          {
+            "section": "6.3.2",
+            "page": 204,
+            "heading": "Description",
+            "api_extract_line": 13,
+            "api_clause_line": 15,
+            "clause_page": 204
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "SHA_256_non_XOF_digest"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x",
+        "hashLen": "sufficient"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "A sufficient output buffer succeeds."
+        },
+        {
+          "id": "hash",
+          "kind": "digest_hash_matches_input",
+          "paraphrase": "The hash equals SHA-256 over all supplied bytes."
+        },
+        {
+          "id": "reset",
+          "kind": "digest_reset_after_final",
+          "paraphrase": "The digest operation returns to its initial state."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_DigestDoFinal-finish_extraction",
@@ -17554,17 +18885,64 @@
         "pages": [
           204
         ],
+        "text": "TEE_ERROR_SHORT_BUFFER: Only returned in the case of a non-XOF operation. Returned if the output buffer is too small. In this case, the operation is not finalized.",
+        "part": "Return Code",
         "evidence": [
           {
             "section": "6.3.2",
             "page": 204,
             "heading": "TEE_DigestDoFinal",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.3.2",
+            "page": 204,
+            "heading": "Return Code",
+            "api_extract_line": 28
+          },
+          {
+            "section": "6.3.2",
+            "page": 204,
+            "heading": "Return Code",
+            "api_extract_line": 28,
+            "api_clause_line": 30,
+            "clause_page": 204
           }
         ]
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "SHA_256_non_XOF_digest"
+        },
+        {
+          "hash_capacity": "less_than_32_bytes"
+        }
+      ],
+      "deviation": "none",
+      "arguments": {
+        "operation": "x",
+        "hashLen": "insufficient"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_error_short_buffer",
+          "paraphrase": "A short buffer returns TEE_ERROR_SHORT_BUFFER."
+        },
+        {
+          "id": "state",
+          "kind": "digest_not_finalized",
+          "paraphrase": "The operation remains available for finalization."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ]
     },
     {
       "id": "GP131-TEE_DigestExtract-invalid_class",
@@ -17644,11 +19022,51 @@
             "page": 205,
             "heading": "TEE_DigestExtract",
             "pdf_text_line": 4
+          },
+          {
+            "section": "6.3.3",
+            "page": 205,
+            "heading": "Description"
+          },
+          {
+            "section": "6.3.3",
+            "page": 205,
+            "heading": "Return Code"
           }
-        ]
+        ],
+        "part": "Description",
+        "text": "The TEE_DigestExtract function extracts some or all of the digest depending on the size of the hash buffer."
       },
-      "formalized": false,
-      "reason": "not_yet"
+      "formalized": true,
+      "precondition": [
+        {
+          "operation": "fresh initial SHA-256 digest with no input"
+        }
+      ],
+      "arguments": {
+        "operation": "x",
+        "hashLen": "32 or 64 byte output capacity"
+      },
+      "postcondition": [
+        {
+          "id": "return",
+          "kind": "returns_success",
+          "paraphrase": "Full extraction of the initial SHA-256 digest succeeds."
+        },
+        {
+          "id": "hash",
+          "kind": "digest_hash_matches_input",
+          "paraphrase": "The returned 32 bytes equal SHA-256 of the empty input."
+        }
+      ],
+      "variants": {},
+      "observations": [
+        {
+          "id": "raw_response",
+          "kind": "return_or_terminal_event"
+        }
+      ],
+      "deviation": "none"
     },
     {
       "id": "GP131-TEE_CipherInit-invalid_init",

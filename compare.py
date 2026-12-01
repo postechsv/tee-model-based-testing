@@ -23,12 +23,17 @@ ORIGIN_TEE = 3
 OUT_OF_MEMORY = 0xFFFF000C
 SHORT_BUFFER = 0xFFFF0010
 CRYPTO_OPS = {"op_alloc", "op_set_key", "op_set_key2", "op_info",
-              "op_info_multiple", "op_copy", "op_free"}
+              "op_info_multiple", "op_copy", "op_free", "op_reset",
+              "digest_update", "digest_final", "digest_extract"}
 CRYPTO_GOALS = {"operation-key": "op_set_key", "operation-key2": "op_set_key2",
                 "operation-copy": "op_copy"}
-OPS = {"alloc", "info", "restrict", "reset", "free", "populate", "copy_attrs"} | CRYPTO_OPS
-VOID_OPS = {"reset", "free", "op_info", "op_copy", "op_free"}
+OPS = {"alloc", "info", "restrict", "reset", "free", "populate", "copy_attrs", "get_attr",
+       "close_object", "generate_key"} | CRYPTO_OPS
+VOID_OPS = {"reset", "free", "op_info", "op_copy", "op_free", "op_reset",
+            "close_object", "digest_update"}
 OPERATION_FLAG_MASK = 0x1E0000
+OPERATION_KEY_SET = 0x00040000
+AES_CBC_NOPAD = 0x10000110
 OPERATION_COMMON_FIELDS = ("algorithm", "operationClass", "mode", "digestLength", "maxKeySize")
 OPERATION_INFO_FIELDS = OPERATION_COMMON_FIELDS + ("keySize", "requiredKeyUsage", "handleState")
 INFO_OUTPUT_LIMITS = {
@@ -56,6 +61,10 @@ def normalize_operation_outputs(outputs: dict, multiple: bool, mask: int,
                                 context: str) -> dict:
     """Compare defined GP operation metadata; never infer it from prior calls."""
     fields = OPERATION_COMMON_FIELDS + ("handleState",) if multiple else OPERATION_INFO_FIELDS
+    # GetOperationInfo leaves cipher digestLength undefined, whereas
+    # GetOperationInfoMultiple explicitly requires zero for cipher classes.
+    if not multiple and outputs.get("operationClass") == 1:
+        fields = tuple(field for field in fields if field != "digestLength")
     result = {field: integer(outputs.get(field), f"{context}.{field}", 0xFFFFFFFF)
               for field in fields}
     # These projections match the declared model vocabulary, including all
@@ -63,6 +72,12 @@ def normalize_operation_outputs(outputs: dict, multiple: bool, mask: int,
     result["handleState"] &= OPERATION_FLAG_MASK
     if not multiple:
         result["requiredKeyUsage"] &= mask
+        # GP §6.2.3 does not define keySize for a single-key cipher whose
+        # key has not been programmed. Keep the field for keyed CBC, XTS
+        # (multi-key, defined zero), and keyless digest operations.
+        if (result["algorithm"] == AES_CBC_NOPAD
+                and not result["handleState"] & OPERATION_KEY_SET):
+            result.pop("keySize")
         return result
     result["operationState"] = integer(outputs.get("operationState"), f"{context}.operationState", 0xFFFFFFFF)
     count = integer(outputs.get("numberOfKeys"), f"{context}.numberOfKeys", 2)
@@ -90,10 +105,14 @@ def validate_crypto_step(action: dict, context: str) -> None:
     op = action["op"]
     if op == "op_alloc":
         if (action["slot"] < 0 or type(action.get("algorithm")) is not int
-                or action["algorithm"] not in {0x10000110, 0x10000410}
-                or type(action.get("mode")) is not int or action["mode"] not in {0, 1}
-                or type(action.get("bits")) is not int or action["bits"] not in {128, 192, 256}):
-            raise InputError(f"{context}: AES-CBC/XTS encrypt/decrypt allocation domain required")
+                or action["algorithm"] not in {0x10000110, 0x10000410, 0x50000004}
+                or type(action.get("mode")) is not int
+                or type(action.get("bits")) is not int
+                or not ((action["algorithm"] == 0x50000004 and action["mode"] == 5
+                         and action["bits"] == 0)
+                        or (action["algorithm"] != 0x50000004 and action["mode"] in {0, 1}
+                            and action["bits"] in {128, 192, 256}))):
+            raise InputError(f"{context}: supported AES cipher or SHA-256 digest allocation required")
     elif op == "op_set_key":
         ref("key_slot")
     elif op == "op_set_key2":
@@ -103,8 +122,16 @@ def validate_crypto_step(action: dict, context: str) -> None:
         ref("src_slot")
     elif op == "op_info_multiple" and "operation_size" in action:
         integer(action["operation_size"], f"{context}.operation_size", 256)
+    elif op in {"digest_update", "digest_final", "digest_extract"}:
+        if op != "digest_extract":
+            data = action.get("data_hex")
+            if (not isinstance(data, str) or len(data) > 128 or len(data) % 2
+                    or any(char not in "0123456789abcdef" for char in data)):
+                raise InputError(f"{context}.data_hex: expected canonical 0..64 byte hex")
+        if op in {"digest_final", "digest_extract"}:
+            integer(action.get("hash_capacity"), f"{context}.hash_capacity", 64)
     if "result_slot" in action:
-        if (op not in {"op_alloc", "op_set_key", "op_set_key2", "op_info_multiple"}
+        if (op not in {"op_alloc", "op_set_key", "op_set_key2", "op_info_multiple", "digest_final", "digest_extract"}
                 or type(action["result_slot"]) is not int or not 0 <= action["result_slot"] < 16):
             raise InputError(f"{context}: invalid result binding for operation API")
 
@@ -150,6 +177,16 @@ def normalize_observation(observation: dict, action: dict, mask: int,
         if result == 0:
             defined.update(normalize_operation_outputs(outputs, True, mask,
                            f"{context}.outputs"))
+    elif (action["op"] in {"digest_final", "digest_extract"} and outcome == "return"
+          and result in {0, SHORT_BUFFER}):
+        defined = {"hashLen": integer(outputs.get("hashLen"),
+                   f"{context}.outputs.hashLen", 64)}
+    elif action["op"] == "get_attr" and outcome == "return" and result == 0:
+        material = outputs.get("attributeHex")
+        if (not isinstance(material, str) or len(material) > 64 or len(material) % 2
+                or any(char not in "0123456789abcdef" for char in material.lower())):
+            raise InputError(f"{context}.outputs.attributeHex: invalid returned bytes")
+        defined = {"attributeHex": material.lower()}
     return {"op": action["op"], "slot": action["slot"], "outcome": outcome,
             "api_result": result, "outputs": defined}
 
@@ -369,7 +406,7 @@ def _load_card_assets() -> tuple[dict[str, dict], dict[str, dict], list[dict]]:
 def _card_context(goal: str, binding: dict, cards: dict[str, dict],
                   records: dict[str, dict], entries: list[dict]) -> tuple[dict | None, dict]:
     source_id = binding["source_case_id"]
-    key = "derived_id" if goal == "object-independence" else "card_id"
+    key = "derived_id" if goal in {"object-independence", "copy-material-derived"} else "card_id"
     matches = [entry for entry in entries
                if entry.get("goal_family") == goal and entry.get(key) == source_id]
     if len(matches) != 1:
@@ -512,6 +549,19 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
                     capture_error = "invocation_transport_error"
                     terminal = True
                     continue
+                if (action["op"] in {"digest_final", "digest_extract"} and row.get("outcome") == "return"
+                        and row.get("api_result") == 0):
+                    raw_outputs = row.get("outputs")
+                    hash_hex = raw_outputs.get("hashHex") if isinstance(raw_outputs, dict) else None
+                    if (not isinstance(hash_hex, str) or len(hash_hex) > 128
+                            or len(hash_hex) % 2
+                            or any(char not in "0123456789abcdef" for char in hash_hex.lower())):
+                        raise InputError(f"{case_id}[{index}].outputs.hashHex: invalid success hash bytes")
+                if action.get("source_action") == "overwrite_release":
+                    raw_outputs = row.get("outputs")
+                    if (not isinstance(raw_outputs, dict)
+                            or raw_outputs.get("sourceActionDone") is not True):
+                        raise InputError(f"{case_id}[{index}]: tester source action not confirmed by TA")
                 item = normalize_observation(row, action, mask, f"{case_id}[{index}]")
                 observations.append(item)
                 compared_steps += 1
@@ -567,8 +617,30 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
         if goal in REQUIREMENT_ORACLES:
             binding = requirement_bindings[case_id]
             card, registry_entry = card_contexts[case_id]
+            # Digest bytes are an independent GP/reference assertion, not part
+            # of the symbolic Maude trace projection. Keep them out of trace
+            # membership while passing the raw public output to that checker.
+            oracle_observations = observations
+            if goal in {"digest-short-buffer", "digest-final-hash", "digest-accumulate", "digest-extract"}:
+                oracle_observations = copy.deepcopy(observations)
+                for index, item in enumerate(oracle_observations):
+                    if item["op"] not in {"digest_final", "digest_extract"} or item["outcome"] != "return":
+                        continue
+                    raw = records.get((case_id, index), {}).get("outputs", {})
+                    if isinstance(raw, dict) and "hashHex" in raw:
+                        item["outputs"]["hashHex"] = raw["hashHex"].lower()
+            if goal in {"populate-copy", "copy-material-derived"}:
+                oracle_observations = copy.deepcopy(observations)
+                for index, item in enumerate(oracle_observations):
+                    raw = records.get((case_id, index), {}).get("outputs", {})
+                    if not isinstance(raw, dict):
+                        continue
+                    if item["op"] == "populate" and "sourceActionDone" in raw:
+                        item["outputs"]["sourceActionDone"] = raw["sourceActionDone"]
+                    if item["op"] == "get_attr" and "attributeLength" in raw:
+                        item["outputs"]["attributeLength"] = raw["attributeLength"]
             requirement_assessment = _assess_requirement(
-                goal, binding, case["steps"], observations, mask,
+                goal, binding, case["steps"], oracle_observations, mask,
                 card, registry_entry, source_records, capture_error=capture_error)
             exercise = requirement_assessment["exercise"]
             objective = exercise if exercise in {"achieved", "missed"} else "ambiguous"
@@ -646,7 +718,32 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
         section = {"usage-reset": "5_6_3", "usage-transition": "5_5_2",
                    "null-response": "NULL_handle", "null-noop": "NULL_noop",
                    "object-independence": "object_frame", "populate-lifecycle": "5_6_3_5_6_4",
-                   "populate-twice": "5_6_4_initialized_destination"}[goal]
+                   "populate-twice": "5_6_4_initialized_destination",
+                   "copy-attributes": "5_6_6_copy_attributes",
+                   "operation-null-noop": "6_2_2_operation_null",
+                   "operation-same-key": "6_2_7_same_key",
+                   "operation-copy-incompatible": "6_2_8_copy_mode",
+                   "operation-copy-oversize": "6_2_8_copy_key_size",
+                   "close-null": "5_5_5_close_null",
+                   "generate-key": "5_6_7_generate_key",
+                   "operation-info-initial": "6_2_3_initial_info",
+                   "operation-copy-success": "6_2_8_copy_state",
+                   "operation-copy-unkeyed": "6_2_8_copy_unkeyed",
+                   "digest-short-buffer": "6_3_2_short_buffer",
+                   "digest-final-hash": "6_3_2_final_hash",
+                   "operation-reset-keyed": "6_2_5_reset_keyed",
+                   "object-info-initial": "5_5_1_initial_info",
+                   "allocate-initial": "5_6_1_initial_allocation",
+                   "operation-info-multiple-short": "6_2_4_short_buffer",
+                   "operation-info-multiple-full": "6_2_4_full_info",
+                   "populate-copy": "5_6_4_populate_copy",
+                   "copy-material-derived": "5_6_6_5_6_4_inferred_copy_independence",
+                   "generate-key-repeated": "5_6_7_initialized_object",
+                   "generate-key-oversized": "5_6_7_excessive_key_size",
+                   "operation-reset-unkeyed": "6_2_5_key_unset",
+                   "operation-clear-key": "6_2_6_clear_key",
+                   "digest-accumulate": "6_3_1_accumulate",
+                   "digest-extract": "6_3_3_extract"}[goal]
         report["oracle"] = f"whole_observation_trace_membership_and_independent_GP_{section}_relation"
         report["requirement_coverage"] = {
             "binding_status": "partial_binding",
@@ -659,7 +756,26 @@ def compare(suite: dict, expected: dict, rows: list[dict], oracle: Any = None) -
             "assessment_counts": dict(Counter(r["requirement_assessment"]["status"] for r in results)),
             "applicability_counts": dict(Counter(r["requirement_assessment"]["applicability"] for r in results)),
             "exercise_counts": dict(Counter(r["requirement_assessment"]["exercise"] for r in results)),
-            "scope": ("AES initialized Reset/repopulation and duplicate-initialization partitions; explicit key lengths; public metadata and return/Panic only; no key-byte/zeroization proof" if goal.startswith("populate-") else
+            "scope": ("Two AES transient objects; CopyObjectAttributes1 return/Panic and public object metadata only; secret attribute bytes and persistent/subtype cases unbound" if goal == "copy-attributes" else
+                      "One AES transient object; CloseObject(NULL) void return and six public GetObjectInfo1 fields only" if goal == "close-null" else
+                      "Fresh AES-128 transient object; GenerateKey success return only; random material and post-state unbound" if goal == "generate-key" else
+                      "Fresh AES-CBC or XTS operations; defined GetOperationInfo fields, excluding cipher digestLength and unset AES-CBC single-key keySize" if goal == "operation-info-initial" else
+                      "Compatible AES-CBC operation copy under normal crypto hardware; public state projection only, secret key bytes unbound" if goal == "operation-copy-success" else
+                      "Compatible unkeyed AES-CBC copy under normal crypto hardware; defined public metadata excluding unset keySize, keyed destination clearing unbound" if goal == "operation-copy-unkeyed" else
+                      "SHA-256 short output buffer followed by same-handle retry; return code, length and final hash projection only" if goal in {"digest-short-buffer", "digest-final-hash"} else
+                      "Initial SHA-256 full-length DigestExtract at 32/64-byte capacity; return, length and independently checked empty-input hash; prior updates and subsequent extraction unbound" if goal == "digest-extract" else
+                      "Keyed AES-CBC reset; public metadata projection only, secret key bytes unbound" if goal == "operation-reset-keyed" else
+                      "Fresh AES 128/192/256 transient object; six public Info fields and low seven usage bits, handleFlags unbound" if goal in {"object-info-initial", "allocate-initial"} else
+                      "AES-CBC/XTS operation; 0/32-byte InfoMultiple SHORT_BUFFER and required size from GP outbuf/layout clauses" if goal == "operation-info-multiple-short" else
+                      "Fresh AES-CBC/XTS operation; full 40/48-byte InfoMultiple fields and required size from GP outbuf/layout clauses" if goal == "operation-info-multiple-full" else
+                      "AES-XTS same initialized key object; raw SECURITY return only" if goal == "operation-same-key" else
+                      "Two AES-CBC operations; selected incompatible CopyOperation Panic partition only" if goal.startswith("operation-copy-") else
+                      "One live AES operation; FreeOperation(NULL) void return and defined GetOperationInfo fields, excluding unset AES-CBC keySize" if goal == "operation-null-noop" else
+                      "AES-128 Populate with post-call caller buffer overwrite/release; exact original SECRET_VALUE bytes and output length after retrieval" if goal == "populate-copy" else
+                      "Inferred GP §5.6.6+§5.6.4 relation: AES-128 copied destination retains exact material after source free; no unstructured card completion claimed" if goal == "copy-material-derived" else
+                      "Isolated GP Panic fixture: " + binding["scope"]["fixture"] + "; other invalid-state/handle variants remain unbound" if goal in {"generate-key-repeated", "generate-key-oversized", "operation-reset-unkeyed"} else
+                      binding["scope"]["fixture"] + "; " + binding["scope"]["observed_projection"] if goal in {"operation-clear-key", "digest-accumulate"} else
+                      "AES initialized Reset/repopulation and duplicate-initialization partitions; explicit key lengths; public metadata and return/Panic only; no key-byte/zeroization proof" if goal.startswith("populate-") else
                       "NULL handle response only; no stale/foreign handle coverage" if goal == "null-response" else
                       "Uninitialized AES-128 transient objects and public six-field metadata projection only; not complete source-case or template coverage"),
         }

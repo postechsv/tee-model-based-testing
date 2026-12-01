@@ -1,0 +1,158 @@
+--- GP 5.6.6 CopyObjectAttributes1 objectives for the existing AES fixture.
+--- These propositions select calls and public probes.  Expected return/Panic
+--- and copied usage/size are assertions in copy_attrs_requirement.py, not LTL
+--- filters.  No rule of the GP system model is changed here.
+
+omod MBT-TOY-TEST-COPY-ATTRS is
+  pr MBT-REQ-OBJECTIVE .
+
+  --- JSON: {"api":"TEE_CopyObjectAttributes1",
+  ---        "args":{"destObject":{"ref":"dst"},"srcObject":{"ref":"src"}}}.
+  --- Meaning: match the two named object bindings in the candidate call.
+  op mbtCopyAttrsInput : Nat -> MbtStep .
+  op mbtCopyAttrsReverse : MbtCodes -> MbtCodes .
+  op mbtCopyAttrsOutputSlot : String MbtOutputs -> Int .
+  op mbtCopyAttrsCall : MbtStep Int Int -> Bool .
+  op mbtCopyAttrsRefSlot : MbtValue -> Int .
+  op mbtCopyAttrsInfoSlot : MbtStep -> Int .
+  op mbtCopyAttrsTransition : MbtStep MbtObservation Int -> Int .
+  op mbtCopyAttrsState : MbtCodes MbtTrace Int -> Int .
+  op mbtCopyAttrsNormal : MbtObservation -> Bool .
+  op mbtCopyAttrsSuccessPre : MbtCodes MbtTrace Int Int -> Bool .
+  op mbtCopyAttrsSuccessEarly : MbtCodes MbtTrace Int Int -> Bool .
+  op mbtCopyAttrsSuccessPost : MbtCodes MbtTrace Int Int -> Bool .
+  op mbtCopyAttrsPanicBranch : MbtCodes MbtTrace String Int Int -> Bool .
+  op mbtCopyAttrsTarget : String Int Int -> Prop [ctor] .
+  op reachCopyAttrs : String Int Int -> Formula .
+
+  vars CODE COPYCODE DESTCODE SRCCODE AFTERCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  vars SRCSIZE SRCMAX SRCUSAGE SRCDATA SRCPOS : Nat .
+  vars DESTMAX DESTUSAGE DESTDATA DESTPOS : Nat .
+  vars SRC DST SLOT OTHER : Int .
+  vars NAME OTHERNAME BRANCH : String .
+  var ARGS : MbtArgs .
+  var VALUE : MbtValue .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var STEP : MbtStep .
+  var OBS COPYOBS AFTEROBS : MbtObservation .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtCopyAttrsReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtCopyAttrsReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtCopyAttrsReverse(CODES), CODE) .
+
+  eq mbtCopyAttrsOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtCopyAttrsOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtCopyAttrsOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtCopyAttrsOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  eq mbtCopyAttrsCall(mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT), SRC, DST) =
+    (SRC >= 0) and (DST >= 0) and (SRC =/= DST) and
+    (mbtArgValue("srcObject", ARGS) == mbtRef(SRC)) and
+    (mbtArgValue("destObject", ARGS) == mbtRef(DST)) .
+  eq mbtCopyAttrsCall(STEP, SRC, DST) = false [owise] .
+
+  eq mbtCopyAttrsInfoSlot(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT)) =
+    mbtCopyAttrsRefSlot(mbtArgValue("object", ARGS)) .
+  eq mbtCopyAttrsRefSlot(mbtRef(SLOT)) = SLOT .
+  eq mbtCopyAttrsRefSlot(VALUE) = -2 [owise] .
+  eq mbtCopyAttrsInfoSlot(STEP) = -2 [owise] .
+
+  --- A successful public call establishes only the initialization category
+  --- needed to select a fixture: -1 absent, 0 uninitialized, 1 initialized.
+  --- -2 is an internal sentinel meaning that the step did not change SLOT.
+  eq mbtCopyAttrsTransition(
+      mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), mbtBind(OUTPUTS)),
+      mbtReturned(success), SLOT) =
+    if mbtCopyAttrsOutputSlot("object", OUTPUTS) == SLOT then 0 else -2 fi .
+  eq mbtCopyAttrsTransition(
+      mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(success), SLOT) =
+    if mbtArgValue("object", ARGS) == mbtRef(SLOT) then 1 else -2 fi .
+  eq mbtCopyAttrsTransition(
+      mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(success), SLOT) =
+    if mbtArgValue("destObject", ARGS) == mbtRef(SLOT) then 1 else -2 fi .
+  eq mbtCopyAttrsTransition(
+      mbtInvoke(ResetTransientObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(noReturnCode), SLOT) =
+    if mbtArgValue("object", ARGS) == mbtRef(SLOT) then 0 else -2 fi .
+  eq mbtCopyAttrsTransition(
+      mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUTPUT),
+      mbtReturned(noReturnCode), SLOT) =
+    if mbtArgValue("object", ARGS) == mbtRef(SLOT) then -1 else -2 fi .
+  eq mbtCopyAttrsTransition(STEP, OBS, SLOT) = -2 [owise] .
+
+  eq mbtCopyAttrsState(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), SLOT) =
+    if mbtCopyAttrsTransition(mbtCopyAttrsInput(CODE), OBS, SLOT) == -2
+      then mbtCopyAttrsState(CODES, EVENTS, SLOT)
+      else mbtCopyAttrsTransition(mbtCopyAttrsInput(CODE), OBS, SLOT) fi .
+  eq mbtCopyAttrsState(CODES, EVENTS, SLOT) = -1 [owise] .
+
+  eq mbtCopyAttrsNormal(mbtReturned(success)) = true .
+  eq mbtCopyAttrsNormal(OBS) = false [owise] .
+
+  --- JSON: {"precondition":["source initialized", "destination uninitialized"],
+  ---        "observations":["Info(src) before", "Info(dst) before", "Info(dst) after"]}.
+  --- Meaning: the GP-valid AES copy is reached with public metadata snapshots;
+  --- the output relation itself is checked independently after execution.
+  eq mbtCopyAttrsSuccessPre(
+      mbtCode(DESTCODE, mbtCode(SRCCODE, CODES)),
+      mbtEvent(mbtInfoReturned(success, typeAes, 0, DESTMAX,
+          DESTUSAGE, DESTDATA, DESTPOS),
+        mbtEvent(mbtInfoReturned(success, typeAes, SRCSIZE, SRCMAX,
+          SRCUSAGE, SRCDATA, SRCPOS), EVENTS)), SRC, DST) =
+    (mbtCopyAttrsInfoSlot(mbtCopyAttrsInput(DESTCODE)) == DST) and
+    (mbtCopyAttrsInfoSlot(mbtCopyAttrsInput(SRCCODE)) == SRC) and
+    (SRCSIZE > 0) and (SRCSIZE <= DESTMAX) and
+    (mbtCopyAttrsState(CODES, EVENTS, SRC) == 1) and
+    (mbtCopyAttrsState(CODES, EVENTS, DST) == 0) .
+  eq mbtCopyAttrsSuccessPre(CODES, EVENTS, SRC, DST) = false [owise] .
+
+  eq mbtCopyAttrsSuccessEarly(mbtCode(COPYCODE, CODES),
+      mbtEvent(COPYOBS, EVENTS), SRC, DST) =
+    mbtCopyAttrsCall(mbtCopyAttrsInput(COPYCODE), SRC, DST) and
+    mbtCopyAttrsSuccessPre(CODES, EVENTS, SRC, DST) and
+    not mbtCopyAttrsNormal(COPYOBS) .
+  eq mbtCopyAttrsSuccessEarly(CODES, EVENTS, SRC, DST) = false [owise] .
+
+  eq mbtCopyAttrsSuccessPost(
+      mbtCode(AFTERCODE, mbtCode(COPYCODE, CODES)),
+      mbtEvent(AFTEROBS, mbtEvent(mbtReturned(success), EVENTS)), SRC, DST) =
+    (mbtCopyAttrsInfoSlot(mbtCopyAttrsInput(AFTERCODE)) == DST) and
+    mbtCopyAttrsCall(mbtCopyAttrsInput(COPYCODE), SRC, DST) and
+    mbtCopyAttrsSuccessPre(CODES, EVENTS, SRC, DST) .
+  eq mbtCopyAttrsSuccessPost(CODES, EVENTS, SRC, DST) = false [owise] .
+
+  --- JSON: {"precondition":["source uninitialized"],"arguments":{"srcObject":"src"}}
+  --- or {"precondition":["destination initialized"],"arguments":{"destObject":"dst"}}.
+  --- Meaning: selecting the fixture does not test for expected Panic; every
+  --- raw Copy response reaches the goal and the independent oracle decides it.
+  eq mbtCopyAttrsPanicBranch(mbtCode(COPYCODE, CODES),
+      mbtEvent(COPYOBS, EVENTS), "source_uninitialized", SRC, DST) =
+    mbtCopyAttrsCall(mbtCopyAttrsInput(COPYCODE), SRC, DST) and
+    (mbtCopyAttrsState(CODES, EVENTS, SRC) == 0) and
+    (mbtCopyAttrsState(CODES, EVENTS, DST) == 0) .
+  eq mbtCopyAttrsPanicBranch(mbtCode(COPYCODE, CODES),
+      mbtEvent(COPYOBS, EVENTS), "destination_initialized", SRC, DST) =
+    mbtCopyAttrsCall(mbtCopyAttrsInput(COPYCODE), SRC, DST) and
+    (mbtCopyAttrsState(CODES, EVENTS, SRC) == 1) and
+    (mbtCopyAttrsState(CODES, EVENTS, DST) == 1) .
+  eq mbtCopyAttrsPanicBranch(CODES, EVENTS, BRANCH, SRC, DST) = false [owise] .
+
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |=
+      mbtCopyAttrsTarget(BRANCH, SRC, DST) =
+    not BLOCKED and
+    (if BRANCH == "success"
+       then mbtCopyAttrsSuccessEarly(mbtCopyAttrsReverse(CODES), EVENTS, SRC, DST) or
+            mbtCopyAttrsSuccessPost(mbtCopyAttrsReverse(CODES), EVENTS, SRC, DST)
+       else mbtCopyAttrsPanicBranch(mbtCopyAttrsReverse(CODES), EVENTS,
+                                    BRANCH, SRC, DST) fi) .
+  eq CFG |= mbtCopyAttrsTarget(BRANCH, SRC, DST) = false [owise] .
+  eq reachCopyAttrs(BRANCH, SRC, DST) = <> mbtCopyAttrsTarget(BRANCH, SRC, DST) .
+endom

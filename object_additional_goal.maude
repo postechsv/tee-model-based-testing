@@ -1,0 +1,148 @@
+--- GP 5.5.5 CloseObject(NULL) and GP 5.6.7 AES GenerateKey goals.
+--- These select a public call/probe fixture.  Expected response and state
+--- equality are asserted by object_additional_requirement.py after execution.
+--- The GP system model is unchanged.
+
+omod MBT-TOY-TEST-OBJECT-ADDITIONAL is
+  pr MBT-REQ-OBJECTIVE .
+
+  op mbtCloseInput : Nat -> MbtStep .
+  op mbtGenerateInput : Nat -> MbtStep .
+  op mbtAdditionalReverse : MbtCodes -> MbtCodes .
+  op mbtAdditionalInfo : MbtStep Int -> Bool .
+  op mbtAdditionalInfoNormal : MbtObservation -> Bool .
+  op mbtCloseNullCall : MbtStep -> Bool .
+  op mbtCloseEarly : MbtCodes MbtTrace Int -> Bool .
+  op mbtClosePost : MbtCodes MbtTrace Int -> Bool .
+  op mbtCloseNullTarget : Int -> Prop [ctor] .
+  op reachCloseNull : Int -> Formula .
+
+  op mbtGenerateOutputSlot : String MbtOutputs -> Int .
+  op mbtGenerateBoundary : MbtStep MbtObservation Int -> Int .
+  op mbtGenerateFresh : MbtCodes MbtTrace Int -> Bool .
+  op mbtGenerateCall : MbtStep Int -> Bool .
+  op mbtGenerateProtocol : MbtCodes MbtTrace Int -> Bool .
+  op mbtGenerateKeyTarget : Int -> Prop [ctor] .
+  op reachGenerateKey : Int -> Formula .
+
+  vars CODE BEFORECODE CALLCODE AFTERCODE : Nat .
+  vars SIZE MAXSIZE USAGE DATASIZE POSITION : Nat .
+  vars WATCH SLOT : Int .
+  vars NAME OTHERNAME : String .
+  var ARGS : MbtArgs .
+  var OUTPUT : MbtOutputSpec .
+  var OUTPUTS : MbtOutputs .
+  var STEP : MbtStep .
+  vars OBS BEFOREOBS CALLOBS AFTEROBS : MbtObservation .
+  var CODES : MbtCodes .
+  var EVENTS : MbtTrace .
+  var BLOCKED : Bool .
+  var CFG : Configuration .
+
+  eq mbtAdditionalReverse(mbtCodesNil) = mbtCodesNil .
+  eq mbtAdditionalReverse(mbtCode(CODE, CODES)) =
+    mbtAppendCode(mbtAdditionalReverse(CODES), CODE) .
+
+  eq mbtAdditionalInfo(mbtInvoke(GetObjectInfo1, mbtArgs(ARGS), OUTPUT), WATCH) =
+    (WATCH >= 0) and (mbtArgValue("object", ARGS) == mbtRef(WATCH)) .
+  eq mbtAdditionalInfo(STEP, WATCH) = false [owise] .
+  eq mbtAdditionalInfoNormal(mbtInfoReturned(success, typeAes, SIZE,
+       MAXSIZE, USAGE, DATASIZE, POSITION)) = true .
+  eq mbtAdditionalInfoNormal(OBS) = false [owise] .
+
+  --- JSON: {"api":"TEE_CloseObject","args":{"object":null}}.
+  --- Meaning: a NULL Close after Info of a separate live object, followed by
+  --- another Info if Close returned normally. The target never checks equality
+  --- of those two Info results; the independent oracle does that.
+  eq mbtCloseNullCall(mbtInvoke(CloseObject, mbtArgs(ARGS), OUTPUT)) =
+    (mbtArgValue("object", ARGS) == mbtRef(-1)) .
+  eq mbtCloseNullCall(STEP) = false [owise] .
+  eq mbtCloseEarly(mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES)),
+       mbtEvent(CALLOBS, mbtEvent(BEFOREOBS, EVENTS)), WATCH) =
+    mbtAdditionalInfo(mbtCloseInput(BEFORECODE), WATCH) and
+    mbtAdditionalInfoNormal(BEFOREOBS) and
+    mbtCloseNullCall(mbtCloseInput(CALLCODE)) and
+    not (CALLOBS == mbtReturned(noReturnCode)) .
+  eq mbtCloseEarly(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtClosePost(
+       mbtCode(AFTERCODE, mbtCode(CALLCODE, mbtCode(BEFORECODE, CODES))),
+       mbtEvent(AFTEROBS, mbtEvent(mbtReturned(noReturnCode),
+         mbtEvent(BEFOREOBS, EVENTS))), WATCH) =
+    mbtAdditionalInfo(mbtCloseInput(BEFORECODE), WATCH) and
+    mbtAdditionalInfoNormal(BEFOREOBS) and
+    mbtCloseNullCall(mbtCloseInput(CALLCODE)) and
+    mbtAdditionalInfo(mbtCloseInput(AFTERCODE), WATCH) .
+  eq mbtClosePost(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= mbtCloseNullTarget(WATCH) =
+    not BLOCKED and
+    (mbtCloseEarly(mbtAdditionalReverse(CODES), EVENTS, WATCH) or
+     mbtClosePost(mbtAdditionalReverse(CODES), EVENTS, WATCH)) .
+  eq CFG |= mbtCloseNullTarget(WATCH) = false [owise] .
+  eq reachCloseNull(WATCH) = <> mbtCloseNullTarget(WATCH) .
+
+  eq mbtGenerateOutputSlot(NAME, mbtNoOutputs) = -2 .
+  eq mbtGenerateOutputSlot(NAME, mbtOut(NAME, SLOT) ; OUTPUTS) = SLOT .
+  ceq mbtGenerateOutputSlot(NAME, mbtOut(OTHERNAME, SLOT) ; OUTPUTS) =
+    mbtGenerateOutputSlot(NAME, OUTPUTS) if NAME =/= OTHERNAME .
+
+  --- A fresh successful AES-128 allocation is the last mutation of WATCH.
+  --- Boundary 1 establishes the uninitialized container; -1 invalidates it;
+  --- 0 means the step did not change this particular object.
+  eq mbtGenerateBoundary(
+       mbtInvoke(AllocateTransientObject, mbtArgs(ARGS), mbtBind(OUTPUTS)),
+       mbtReturned(success), WATCH) =
+    if mbtGenerateOutputSlot("object", OUTPUTS) == WATCH
+      then if (mbtArgValue("objectType", ARGS) == mbtType(typeAes)) and
+              (mbtArgValue("maxObjectSize", ARGS) == mbtNat(128))
+             then 1 else -1 fi
+      else 0 fi .
+  eq mbtGenerateBoundary(
+       mbtInvoke(PopulateTransientObject, mbtArgs(ARGS), OUTPUT),
+       mbtReturned(success), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtGenerateBoundary(
+       mbtInvoke(GenerateKey, mbtArgs(ARGS), OUTPUT),
+       mbtReturned(success), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtGenerateBoundary(
+       mbtInvoke(ResetTransientObject, mbtArgs(ARGS), OUTPUT),
+       mbtReturned(noReturnCode), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtGenerateBoundary(
+       mbtInvoke(FreeTransientObject, mbtArgs(ARGS), OUTPUT),
+       mbtReturned(noReturnCode), WATCH) =
+    if mbtArgValue("object", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtGenerateBoundary(
+       mbtInvoke(copyObjAttrs1, mbtArgs(ARGS), OUTPUT),
+       mbtReturned(success), WATCH) =
+    if mbtArgValue("destObject", ARGS) == mbtRef(WATCH) then -1 else 0 fi .
+  eq mbtGenerateBoundary(STEP, OBS, WATCH) = 0 [owise] .
+
+  eq mbtGenerateFresh(mbtCode(CODE, CODES), mbtEvent(OBS, EVENTS), WATCH) =
+    if mbtGenerateBoundary(mbtGenerateInput(CODE), OBS, WATCH) == 0
+      then mbtGenerateFresh(CODES, EVENTS, WATCH)
+      else mbtGenerateBoundary(mbtGenerateInput(CODE), OBS, WATCH) == 1 fi .
+  eq mbtGenerateFresh(CODES, EVENTS, WATCH) = false [owise] .
+
+  --- JSON: {"api":"TEE_GenerateKey","args":{"object":{"ref":"x"},
+  ---        "keySize":128,"params":[]}}.
+  --- Meaning: attempt valid AES-128 generation into a freshly allocated
+  --- transient object; the raw return is observed without a predicted result
+  --- filter. The symbolic random key itself is outside this objective.
+  eq mbtGenerateCall(mbtInvoke(GenerateKey, mbtArgs(ARGS), OUTPUT), WATCH) =
+    (WATCH >= 0) and (mbtArgValue("object", ARGS) == mbtRef(WATCH)) and
+    (mbtArgValue("keySize", ARGS) == mbtNat(128)) and
+    (mbtArgValue("params", ARGS) ==
+      mbtAttributes((empty).Set{CryptoAttribute})) .
+  eq mbtGenerateCall(STEP, WATCH) = false [owise] .
+  eq mbtGenerateProtocol(mbtCode(CALLCODE, CODES),
+       mbtEvent(CALLOBS, EVENTS), WATCH) =
+    mbtGenerateCall(mbtGenerateInput(CALLCODE), WATCH) and
+    mbtGenerateFresh(CODES, EVENTS, WATCH) .
+  eq mbtGenerateProtocol(CODES, EVENTS, WATCH) = false [owise] .
+  eq mbtCheckpoint(CODES, EVENTS, BLOCKED, CFG) |= mbtGenerateKeyTarget(WATCH) =
+    not BLOCKED and
+    mbtGenerateProtocol(mbtAdditionalReverse(CODES), EVENTS, WATCH) .
+  eq CFG |= mbtGenerateKeyTarget(WATCH) = false [owise] .
+  eq reachGenerateKey(WATCH) = <> mbtGenerateKeyTarget(WATCH) .
+endom
