@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 import sys
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 NORMALIZED_SNAPSHOT = (
     HERE.parent / "results/requirement-card-20261129/source-before/driver/test-requirements.json"
 )
@@ -28,7 +28,7 @@ SOURCE_ARCHIVE = (
 PART_EVIDENCE = (
     HERE.parent / "results/requirement-card-20261129/pdf-part-review/candidates.json"
 )
-PART_APPROVALS = HERE / "source-part-approvals.json"
+PART_APPROVALS = HERE / "catalog/source-part-approvals.json"
 PDF_EVIDENCE_ROOT = (
     HERE.parent / "results/gp131-requirements-20261125/evidence"
 )
@@ -1126,11 +1126,11 @@ def main() -> int:
                         default=NORMALIZED_SNAPSHOT)
     parser.add_argument("--source-archive", type=Path, default=SOURCE_ARCHIVE)
     parser.add_argument("--cards-out", type=Path,
-                        default=HERE / "gp-requirements.json")
+                        default=HERE / "catalog/gp-requirements.json")
     parser.add_argument("--map-out", type=Path,
-                        default=HERE / "source-card-map.json")
+                        default=HERE / "catalog/source-card-map.json")
     parser.add_argument("--schema", type=Path,
-                        default=HERE / "gp-requirements.schema.json")
+                        default=HERE / "catalog/gp-requirements.schema.json")
     parser.add_argument("--part-evidence", type=Path, default=PART_EVIDENCE)
     parser.add_argument("--part-approvals", type=Path, default=PART_APPROVALS)
     parser.add_argument("--pdf-evidence-root", type=Path,

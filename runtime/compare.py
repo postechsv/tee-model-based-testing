@@ -386,7 +386,7 @@ def _assess_requirement(goal: str, binding: dict, steps: list[dict],
 
 def _load_card_assets() -> tuple[dict[str, dict], dict[str, dict], list[dict]]:
     """Load the specification cards and reviewed binding map, never the old catalog."""
-    directory = Path(__file__).resolve().parent
+    directory = Path(__file__).resolve().parents[1] / "catalog"
     catalog = json.loads((directory / "gp-requirements.json").read_text())
     mapping = json.loads((directory / "source-card-map.json").read_text())
     registry = json.loads((directory / "objective-bindings.json").read_text())

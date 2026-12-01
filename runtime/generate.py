@@ -22,7 +22,7 @@ from typing import Any
 import model_adapter
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 KNOWN_USAGE_MASK = 0x7F
 # Names only: each scenario module owns its state predicate and LTL formula.
 GOALS = {
@@ -385,7 +385,7 @@ def reviewed_objective_binding(root: Path, catalog_path: Path, goal: str,
     cards = json.loads(catalog_path.read_text(), object_pairs_hook=unique_object)
     mapping = json.loads(catalog_path.with_name("source-card-map.json").read_text(),
                          object_pairs_hook=unique_object)
-    registry_path = root / "formal_model/driver/objective-bindings.json"
+    registry_path = root / "formal_model/driver/catalog/objective-bindings.json"
     registry = json.loads(registry_path.read_text(), object_pairs_hook=unique_object)
     if cards.get("schema_version") != 1 or registry.get("schema_version") != 1:
         raise model_adapter.ModelError("generated objectives require card schema and registry version 1")
@@ -1483,7 +1483,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
             raise model_adapter.ModelError("actor/watch options require a contract goal family")
         if requirement_case is None or usage_bit is None:
             raise model_adapter.ModelError(f"{goal} requires --requirement-case and --usage-bit")
-        binding = compile_requirement(catalog_path or root / "formal_model/driver/gp-requirements.json",
+        binding = compile_requirement(catalog_path or root / "formal_model/driver/catalog/gp-requirements.json",
                                       requirement_case, usage_bit, inputs)
         expected_api = "TEE_ResetTransientObject" if goal == "usage-reset" else "TEE_RestrictObjectUsage1"
         if binding["api"] != expected_api:
@@ -1495,7 +1495,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
             raise model_adapter.ModelError("Populate goals do not use actor options")
         if domain["environment"] != {"storage_status": ["normal"]}:
             raise model_adapter.ModelError("Populate contracts currently bind the normal environment only")
-        binding = compile_populate_requirement(catalog_path or root / "formal_model/driver/gp-requirements.json",
+        binding = compile_populate_requirement(catalog_path or root / "formal_model/driver/catalog/gp-requirements.json",
             goal, requirement_case, usage_bit, inputs, compile_profile(domain)[2], domain["binding_policy"], watched_binding)
         args = str(binding["watched_slot"]) + (f", {usage_bit}" if goal == "populate-lifecycle" else "")
         target_formula, target_predicate = f"{target_formula}({args})", f"{target_predicate}({args})"
@@ -1515,7 +1515,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
                             "target_binding": watched_binding,
                             "scope": "raw target response and post operation information; correctness by GP whole-trace membership; not full source-case completion"}
     elif goal in ("null-response", "null-noop", "object-independence"):
-        binding = compile_contract_requirement(catalog_path or root / "formal_model/driver/gp-requirements.json",
+        binding = compile_contract_requirement(catalog_path or root / "formal_model/driver/catalog/gp-requirements.json",
             goal, requirement_case, usage_bit, inputs, compile_profile(domain)[2], domain["binding_policy"],
             actor_api, actor_binding, watched_binding)
         args = MODEL_API_NAMES[binding["api"]]
@@ -1528,7 +1528,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
         if usage_bit is not None or actor_api is not None:
             raise model_adapter.ModelError("copy-material-derived does not take usage-bit or actor-api")
         binding = compile_copy_material_derived(
-            catalog_path or root / "formal_model/driver/gp-requirements.json",
+            catalog_path or root / "formal_model/driver/catalog/gp-requirements.json",
             requirement_case, inputs, compile_profile(domain)[2],
             domain["binding_policy"], actor_binding, watched_binding)
         target_formula = f'{target_formula}({binding["actor_slot"]}, {binding["watched_slot"]})'
@@ -1541,7 +1541,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
         if goal == "digest-extract" and domain["max_api_calls"] != 2:
             raise model_adapter.ModelError("digest-extract binding covers one initial-state extraction only")
         binding = compile_model_free_requirement(
-            catalog_path or root / "formal_model/driver/gp-requirements.json",
+            catalog_path or root / "formal_model/driver/catalog/gp-requirements.json",
             goal, requirement_case, inputs, compile_profile(domain)[2],
             domain["binding_policy"], actor_binding, watched_binding)
         if goal == "copy-attributes":
@@ -1564,14 +1564,14 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
     elif any(x is not None for x in (requirement_case, usage_bit, catalog_path, actor_api, actor_binding, watched_binding)):
         raise model_adapter.ModelError("requirement options require a supported usage state goal")
     if binding is not None:
-        effective_catalog = catalog_path or root / "formal_model/driver/gp-requirements.json"
+        effective_catalog = catalog_path or root / "formal_model/driver/catalog/gp-requirements.json"
         ident, bit, watch, actor = reviewed_objective_binding(
             root, effective_catalog, goal, binding, usage_bit)
         cards_for_objectives = json.loads(effective_catalog.read_text(), object_pairs_hook=unique_object)
-        registry_path = root / "formal_model/driver/objective-bindings.json"
+        registry_path = root / "formal_model/driver/catalog/objective-bindings.json"
         registry_for_objectives = json.loads(registry_path.read_text(), object_pairs_hook=unique_object)
         generated_objectives = render_gp_objectives(cards_for_objectives, registry_for_objectives)
-        gp_objectives_path = root / "formal_model/driver/gp-objectives.maude"
+        gp_objectives_path = root / "formal_model/driver/maude/gp-objectives.maude"
         if not gp_objectives_path.exists() or gp_objectives_path.read_text() != generated_objectives:
             gp_objectives_path.write_text(generated_objectives)
         target_args = f'"{goal}", "{ident}", {bit}, {watch}, {actor}'
@@ -1582,26 +1582,26 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
     provenance["query"] = "LTL target witnesses over JSON-defined API choices; first matching prefix extracted in Maude"
     provenance["generator_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     goal_files = [
-        root / "formal_model/driver/mbt-checkpoint.maude",
-        root / "formal_model/driver/mbt-atoms.maude",
-        root / "formal_model/driver/mbt-objective.maude",
+        root / "formal_model/driver/maude/mbt-checkpoint.maude",
+        root / "formal_model/driver/maude/mbt-atoms.maude",
+        root / "formal_model/driver/maude/mbt-objective.maude",
     ]
     if binding is not None:
         goal_files.extend([
-            root / "formal_model/driver/copy_attrs_goal.maude",
-            root / "formal_model/driver/crypto_null_goal.maude",
-            root / "formal_model/driver/object_additional_goal.maude",
-            root / "formal_model/driver/digest_goal.maude",
-            root / "formal_model/driver/digest_extract_goal.maude",
-            root / "formal_model/driver/reset_goal.maude",
-            root / "formal_model/driver/object_info_goal.maude",
-            root / "formal_model/driver/populate_copy_goal.maude",
-            root / "formal_model/driver/copy_material_goal.maude",
-            root / "formal_model/driver/source_panic_goal.maude",
-            root / "formal_model/driver/clear_key_goal.maude",
-            root / "formal_model/driver/digest_accumulate_goal.maude",
+            root / "formal_model/driver/maude/copy_attrs_goal.maude",
+            root / "formal_model/driver/maude/crypto_null_goal.maude",
+            root / "formal_model/driver/maude/object_additional_goal.maude",
+            root / "formal_model/driver/maude/digest_goal.maude",
+            root / "formal_model/driver/maude/digest_extract_goal.maude",
+            root / "formal_model/driver/maude/reset_goal.maude",
+            root / "formal_model/driver/maude/object_info_goal.maude",
+            root / "formal_model/driver/maude/populate_copy_goal.maude",
+            root / "formal_model/driver/maude/copy_material_goal.maude",
+            root / "formal_model/driver/maude/source_panic_goal.maude",
+            root / "formal_model/driver/maude/clear_key_goal.maude",
+            root / "formal_model/driver/maude/digest_accumulate_goal.maude",
         ])
-        goal_files.append(root / "formal_model/driver/gp-objectives.maude")
+        goal_files.append(root / "formal_model/driver/maude/gp-objectives.maude")
     provenance["objective_module_files"] = [
         {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         for path in goal_files
@@ -1617,7 +1617,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
     (output_dir / "candidates.json").write_bytes(domain_bytes)
     preamble = [
         f'load "{model_root / "src/main.maude"}"',
-        f'load "{root / "formal_model/driver/toy-driver.maude"}"',
+        f'load "{root / "formal_model/driver/maude/toy-driver.maude"}"',
         *(f'load "{path}"' for path in goal_files),
         "set show command on .", "set print attribute off .", "set print color off .",
     ]
@@ -1882,7 +1882,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "formal_model/results/generated")
-    parser.add_argument("--candidates", type=Path, default=Path(__file__).with_name("toy-domain.json"))
+    parser.add_argument("--candidates", type=Path, default=Path(__file__).resolve().parents[1] / "profiles/toy-domain.json")
     parser.add_argument("--goal", choices=GOALS, default="all")
     parser.add_argument("--requirement-case", help="reviewed source case ID to partially bind")
     parser.add_argument("--usage-bit", type=lambda value: int(value, 0), help="GP usage-bit mask for the state-transition binding")

@@ -283,7 +283,7 @@ def prepare_model(root: Path) -> tuple[Path, dict[str, Any]]:
         "model_source_files_sha256": source_hashes,
         "model_diff_sha256": hashlib.sha256(diff).hexdigest(),
         "model_has_local_src_changes": bool(diff),
-        "driver_sha256": hashlib.sha256((root / "formal_model" / "driver" / "toy-driver.maude").read_bytes()).hexdigest(),
+        "driver_sha256": hashlib.sha256((root / "formal_model" / "driver" / "maude" / "toy-driver.maude").read_bytes()).hexdigest(),
         "known_usage_mask": KNOWN_USAGE_MASK,
         "semantics": "GP model source loaded directly from tee-formal-spec; local corrections documented in MODEL_CHANGES.md",
         "input_refinement": "AES SECRET_VALUE bytes map to existing sizedAttrVal(8*byte_length, exact_big_endian_integer); the pair preserves material identity including leading zeros",
@@ -577,7 +577,7 @@ class _SearchRunner:
             self.evidence_dir.mkdir(parents=True, exist_ok=True)
         self.preamble = [
             f'load "{self.model_root / "src" / "main.maude"}"',
-            f'load "{self.root / "formal_model" / "driver" / "toy-driver.maude"}"',
+            f'load "{self.root / "formal_model" / "driver" / "maude" / "toy-driver.maude"}"',
             "set show command on .", "set print attribute off .", "set print color off .",
         ]
         self.counter = 0
