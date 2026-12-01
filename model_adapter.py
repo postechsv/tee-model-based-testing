@@ -135,8 +135,8 @@ def step_term(step: dict[str, Any]) -> str:
         raise ModelError("operation_size belongs only to GetOperationInfoMultiple")
     if "data_hex" in step and op not in ("digest_update", "digest_final"):
         raise ModelError("data_hex belongs only to DigestUpdate/DoFinal")
-    if "hash_capacity" in step and op != "digest_final":
-        raise ModelError("hash_capacity belongs only to DigestDoFinal")
+    if "hash_capacity" in step and op not in ("digest_final", "digest_extract"):
+        raise ModelError("hash_capacity belongs only to digest output APIs")
     if "source_action" in step and (op != "populate" or step["source_action"] != "overwrite_release"):
         raise ModelError("source_action is only the Populate tester action overwrite_release")
     outputs = []
@@ -144,7 +144,7 @@ def step_term(step: dict[str, Any]) -> str:
     if type(result_slot) is not int or not -1 <= result_slot < HANDLE_SLOTS:
         raise ModelError("invalid result binding slot")
     if result_slot >= 0:
-        if op not in ("alloc", "info", "restrict", "populate", "copy_attrs", "generate_key", "op_alloc", "op_set_key", "op_set_key2", "op_info_multiple", "digest_final"):
+        if op not in ("alloc", "info", "restrict", "populate", "copy_attrs", "generate_key", "op_alloc", "op_set_key", "op_set_key2", "op_info_multiple", "digest_final", "digest_extract"):
             raise ModelError("void API has no result to bind")
         outputs.append(f'mbtOut("result", {result_slot})')
     if op == "alloc":
@@ -177,12 +177,12 @@ def step_term(step: dict[str, Any]) -> str:
                 f'mbtArg("mode", mbtMode({MODES[mode]}))',
                 f'mbtArg("maxKeySize", mbtNat({bits}))']
         outputs.append(f'mbtOut("operation", {slot})')
-    elif op in ("op_set_key", "op_set_key2", "op_info", "op_info_multiple", "op_copy", "op_free", "op_reset", "digest_update", "digest_final"):
+    elif op in ("op_set_key", "op_set_key2", "op_info", "op_info_multiple", "op_copy", "op_free", "op_reset", "digest_update", "digest_final", "digest_extract"):
         api = {"op_set_key": "SetOperationKey", "op_set_key2": "SetOperationKey2",
                "op_info": "GetOperationInfo", "op_info_multiple": "GetOperationInfoMultiple",
                "op_copy": "CopyOperation", "op_free": "FreeOperation",
                "op_reset": "resetOperation", "digest_update": "DigestUpdate",
-               "digest_final": "DigestDoFinal"}[op]
+               "digest_final": "DigestDoFinal", "digest_extract": "DigestExtract"}[op]
         args = [f'mbtArg("{"dstOperation" if op == "op_copy" else "operation"}", mbtRef({slot}))']
         if op == "op_info_multiple" and "operation_size" in step:
             slots = operation_info_capacity_slots(step["operation_size"])
@@ -194,7 +194,7 @@ def step_term(step: dict[str, Any]) -> str:
             args.append(f'mbtArg("{parameter}", mbtRef({ref}))')
         if op in ("digest_update", "digest_final"):
             args.append(f'mbtArg("chunk", mbtData({digest_data_term(step.get("data_hex"))}))')
-        if op == "digest_final":
+        if op in ("digest_final", "digest_extract"):
             capacity = natural(step.get("hash_capacity"), "hashLen", 64)
             args.append(f'mbtArg("hashLen", mbtNat({capacity}))')
     elif op == "copy_attrs":
@@ -415,6 +415,13 @@ def serialize_observation(step: dict[str, Any], observation: Any) -> dict[str, A
             raise ModelError("digest length is defined only on success or SHORT_BUFFER")
         out["outputs"] = {"hashLen": natural(length, "digest.hashLen")}
         return out
+    if constructor == "mbtDigestExtract" and len(fields) == 2 and step["op"] == "digest_extract":
+        code, length = fields
+        out["api_result"] = result_code(code)
+        if out["api_result"] not in (0, RETURN_CODES["errorShortBuffer"]):
+            raise ModelError("digest length is defined only on success or SHORT_BUFFER")
+        out["outputs"] = {"hashLen": natural(length, "digest.hashLen")}
+        return out
     if constructor == "mbtAttributeMaterial" and len(fields) == 3 and step["op"] == "get_attr":
         code, bits, material = fields
         if result_code(code) != 0 or bits not in (128, 192, 256):
@@ -431,8 +438,8 @@ def serialize_observation(step: dict[str, Any], observation: Any) -> dict[str, A
             raise ModelError("successful operation info observation is missing its metadata")
         if step["op"] == "op_info_multiple" and out["api_result"] == RETURN_CODES["errorShortBuffer"]:
             raise ModelError("SHORT_BUFFER observation is missing required operationSize")
-        if step["op"] == "digest_final" and out["api_result"] in (0, RETURN_CODES["errorShortBuffer"]):
-            raise ModelError("DigestDoFinal observation is missing hashLen")
+        if step["op"] in ("digest_final", "digest_extract") and out["api_result"] in (0, RETURN_CODES["errorShortBuffer"]):
+            raise ModelError("digest output observation is missing hashLen")
         return out
     if constructor == "mbtInfoReturned" and len(fields) == 7 and step["op"] == "info":
         code, type_name, object_size, max_size, usage, data_size, data_position = fields
@@ -696,10 +703,11 @@ def observation_term(observation: dict[str, Any]) -> str:
         value = observation.get("outputs", {}).get("attributeHex")
         key = bytes.fromhex(aes_key_hex(value))
         return f"mbtAttributeMaterial({symbol}, {len(key) * 8}, {int.from_bytes(key, 'big')})"
-    if observation.get("op") == "digest_final" and observation.get("api_result") in (0, RETURN_CODES["errorShortBuffer"]):
+    if observation.get("op") in ("digest_final", "digest_extract") and observation.get("api_result") in (0, RETURN_CODES["errorShortBuffer"]):
         length = natural(observation.get("outputs", {}).get("hashLen"),
                          "actual.hashLen")
-        return f"mbtDigestFinal({symbol}, {length})"
+        constructor = "mbtDigestExtract" if observation["op"] == "digest_extract" else "mbtDigestFinal"
+        return f"{constructor}({symbol}, {length})"
     if (observation.get("op") == "op_info_multiple"
             and observation.get("api_result") == RETURN_CODES["errorShortBuffer"]):
         size = natural(observation.get("outputs", {}).get("operationSize"),
