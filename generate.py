@@ -51,6 +51,7 @@ GOALS = {
     "operation-copy-unkeyed": ("MBT-TOY-TEST-OPERATION-COPY-UNKEYED", "reachCopyUnkeyed", "mbtCopyUnkeyedTarget"),
     "digest-short-buffer": ("MBT-DIGEST-SHORT-GOAL", "reachDigestShortBuffer", "mbtDigestShortBufferTarget"),
     "digest-final-hash": ("MBT-DIGEST-FINAL-GOAL", "reachDigestFinalHash", "mbtDigestFinalHashTarget"),
+    "digest-extract": ("MBT-DIGEST-EXTRACT-GOAL", "reachDigestExtract", "mbtDigestExtractTarget"),
     "operation-reset-keyed": ("MBT-RESET-OP-KEYED-GOAL", "reachResetOpKeyed", "mbtResetOpKeyedTarget"),
     "object-info-initial": ("MBT-OBJECT-INFO-INITIAL-GOAL", "reachObjectInfoInitial", "mbtObjectInfoInitialTarget"),
     "allocate-initial": ("MBT-OBJECT-INFO-INITIAL-GOAL", "reachObjectInfoInitial", "mbtObjectInfoInitialTarget"),
@@ -215,6 +216,7 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
         "  pr MBT-TOY-TEST-OPERATION-COPY-UNKEYED .",
         "  pr MBT-DIGEST-SHORT-GOAL .",
         "  pr MBT-DIGEST-FINAL-GOAL .",
+        "  pr MBT-DIGEST-EXTRACT-GOAL .",
         "  pr MBT-RESET-OP-KEYED-GOAL .",
         "  pr MBT-OBJECT-INFO-INITIAL-GOAL .",
         "  pr MBT-TOY-TEST-OPERATION-INFO-MULTIPLE-SHORT .",
@@ -270,6 +272,7 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
                 "operation-copy-unkeyed": "TEE_CopyOperation",
                 "digest-short-buffer": "TEE_DigestDoFinal",
                 "digest-final-hash": "TEE_DigestDoFinal",
+                "digest-extract": "TEE_DigestExtract",
                 "operation-reset-keyed": "TEE_ResetOperation",
                 "object-info-initial": "TEE_GetObjectInfo1",
                 "allocate-initial": "TEE_AllocateTransientObject",
@@ -345,6 +348,8 @@ def render_gp_objectives(catalog: dict, registry: dict) -> str:
                 term = "mbtDigestShortBufferTarget"
             elif goal == "digest-final-hash":
                 term = "mbtDigestFinalHashTarget"
+            elif goal == "digest-extract":
+                term = "mbtDigestExtractTarget"
             elif goal == "operation-reset-keyed":
                 term = "mbtResetOpKeyedTarget(WATCH)"
             elif goal in {"object-info-initial", "allocate-initial"}:
@@ -541,6 +546,7 @@ MODEL_FREE_CARD_BY_GOAL = {
     "operation-copy-unkeyed": "GP131-TEE_CopyOperation-copy_state_and_keys",
     "digest-short-buffer": "GP131-TEE_DigestDoFinal-short_nonxof",
     "digest-final-hash": "GP131-TEE_DigestDoFinal-final_hash",
+    "digest-extract": "GP131-TEE_DigestExtract-extract_stream",
     "operation-reset-keyed": "GP131-TEE_ResetOperation-reset_preserves_keys",
     "object-info-initial": "GP131-TEE_GetObjectInfo1-transient_information",
     "allocate-initial": "GP131-TEE_AllocateTransientObject-allocate_initial_state",
@@ -895,6 +901,14 @@ def compile_model_free_requirement(catalog_path: Path, goal: str,
                              and a["hash_capacity"] < 32 for a in inputs.values())
                      and any(a["op"] == "digest_final" and a["slot"] == watch
                              and a["hash_capacity"] >= 32 for a in inputs.values()))
+        elif goal == "digest-extract":
+            valid = (any(a["op"] == "op_alloc" and a["slot"] == watch
+                         and a["algorithm"] == 0x50000004 and a["mode"] == 5
+                         and a["bits"] == 0 for a in inputs.values())
+                     and any(a["op"] == "digest_extract" and a["slot"] == watch
+                             and a["hash_capacity"] in {32, 64} for a in inputs.values())
+                     and {a["op"] for a in inputs.values()} <=
+                         {"op_alloc", "digest_extract"})
         elif goal == "populate-copy":
             valid = (any(a["op"] == "alloc" and a["slot"] == watch
                          and a["object_type"] == model_adapter.AES_TYPE and a["bits"] == 128
@@ -919,6 +933,7 @@ def compile_model_free_requirement(catalog_path: Path, goal: str,
             "operation-copy-unkeyed": ("compatible unkeyed AES-CBC operations", "void return and defined operation metadata excluding unset single-key GetOperationInfo.keySize", ["key material copy", "clearing a previously keyed destination", "unset AES-CBC keySize"]),
             "digest-short-buffer": ("SHA-256 with short capacity and sufficient retry", "SHORT_BUFFER, required length and retry", ["other digest algorithms"]),
             "digest-final-hash": ("SHA-256 with short capacity and sufficient retry", "success and independent SHA-256 bytes", ["post-final reset state"]),
+            "digest-extract": ("initial SHA-256 operation and 32/64-byte output buffer", "SUCCESS, hashLen and exact SHA-256 of empty input", ["prior Update", "subsequent extraction", "extracting state metadata", "other digest algorithms"]),
             "operation-reset-keyed": ("keyed AES-CBC operation", "void reset and defined public operation metadata", ["secret key-byte equality"]),
             "object-info-initial": ("fresh AES transient object", "six public object-info fields and low seven usage bits", ["handleFlags", "high usage bits"]),
             "allocate-initial": ("fresh AES transient object", "allocation success, objectSize zero and low seven usage bits", ["handleFlags", "high usage bits"]),
@@ -1120,6 +1135,8 @@ API_SIGNATURES = {
     "TEE_ResetOperation": {"op": "op_reset", "inputs": {"operation": "operation-handle"}, "outputs": {}},
     "TEE_DigestUpdate": {"op": "digest_update", "inputs": {"operation": "operation-handle", "chunk": "hex-bytes"}, "outputs": {}},
     "TEE_DigestDoFinal": {"op": "digest_final", "inputs": {"operation": "operation-handle", "chunk": "hex-bytes", "hashLen": "capacity-bytes"},
+                           "outputs": {"result": "scalar", "hashLen": "output-length", "hash": "bytes"}},
+    "TEE_DigestExtract": {"op": "digest_extract", "inputs": {"operation": "operation-handle", "hashLen": "capacity-bytes"},
                            "outputs": {"result": "scalar", "hashLen": "output-length", "hash": "bytes"}},
 }
 
@@ -1521,6 +1538,8 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
                   *MODEL_FREE_CARD_BY_GOAL, *SOURCE_PANIC_CARD_BY_GOAL):
         if usage_bit is not None or actor_api is not None:
             raise model_adapter.ModelError(f"{goal} does not accept usage-bit or actor-api")
+        if goal == "digest-extract" and domain["max_api_calls"] != 2:
+            raise model_adapter.ModelError("digest-extract binding covers one initial-state extraction only")
         binding = compile_model_free_requirement(
             catalog_path or root / "formal_model/driver/gp-requirements.json",
             goal, requirement_case, inputs, compile_profile(domain)[2],
@@ -1534,7 +1553,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
                       "generate-key-repeated", "generate-key-oversized",
                       "operation-reset-unkeyed", "digest-accumulate"}:
             args = str(binding["watched_slot"])
-        elif goal in {"digest-short-buffer", "digest-final-hash"}:
+        elif goal in {"digest-short-buffer", "digest-final-hash", "digest-extract"}:
             args = ""
         elif goal == "operation-clear-key":
             args = f'{binding["actor_slot"]}, {binding["watched_slot"]}'
@@ -1573,6 +1592,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
             root / "formal_model/driver/crypto_null_goal.maude",
             root / "formal_model/driver/object_additional_goal.maude",
             root / "formal_model/driver/digest_goal.maude",
+            root / "formal_model/driver/digest_extract_goal.maude",
             root / "formal_model/driver/reset_goal.maude",
             root / "formal_model/driver/object_info_goal.maude",
             root / "formal_model/driver/populate_copy_goal.maude",
@@ -1620,6 +1640,7 @@ def generate_suite(root: Path, output_dir: Path, domain: dict, goal: str,
                           "operation-copy-unkeyed": "mbtCryptoContractInput",
                           "digest-short-buffer": "mbtDigestInput",
                           "digest-final-hash": "mbtDigestInput",
+                          "digest-extract": "mbtDigestInput",
                           "operation-reset-keyed": "mbtResetOpInput",
                           "object-info-initial": "mbtObjectInfoInitialInput",
                           "allocate-initial": "mbtObjectInfoInitialInput",
@@ -1784,6 +1805,8 @@ def encode_commands(suite: dict) -> str:
                 lines.append(f"DIGEST_UPDATE {slot} {action['data_hex'] or '-'}")
             elif op == "digest_final":
                 lines.append(f"DIGEST_FINAL {slot} {action['data_hex'] or '-'} {action['hash_capacity']}")
+            elif op == "digest_extract":
+                lines.append(f"DIGEST_EXTRACT {slot} {action['hash_capacity']}")
             elif op == "op_info_multiple" and "operation_size" in action:
                 lines.append(f"OP_INFO_MULTIPLE {slot} {action['operation_size']}")
             else:
