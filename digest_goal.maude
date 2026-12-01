@@ -70,6 +70,9 @@ omod MBT-DIGEST-GOAL-COMMON is
        mbtInvoke(DigestDoFinal, mbtArgs(ARGS), OUTPUT), SLOT) =
     mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
   eq mbtDigestHistoryBoundary(
+       mbtInvoke(DigestExtract, mbtArgs(ARGS), OUTPUT), SLOT) =
+    mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
+  eq mbtDigestHistoryBoundary(
        mbtInvoke(resetOperation, mbtArgs(ARGS), OUTPUT), SLOT) =
     mbtDigestRefSlot(mbtArgValue("operation", ARGS)) == SLOT .
   eq mbtDigestHistoryBoundary(
