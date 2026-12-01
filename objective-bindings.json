@@ -1206,6 +1206,32 @@
         ]
       },
       "rationale": "GP §6.3.1 cumulative ordered update; public final digest independently checked against hashlib. Active-state and partition variants remain unbound."
+    },
+    {
+      "goal_family": "digest-extract",
+      "source_case_id": "GP131-TEE_DigestExtract-extract_stream",
+      "card_id": "GP131-TEE_DigestExtract-extract_stream",
+      "status": "partial_binding",
+      "parameters": {},
+      "supported_clause_ids": [
+        "return",
+        "hash"
+      ],
+      "partial_clause_ids": [
+        "hash"
+      ],
+      "unbound_clause_ids": [],
+      "scope": {
+        "fixture": "fresh initial SHA-256 digest and 32/64-byte output capacity",
+        "observed_projection": "SUCCESS, hashLen=32 and exact bytes against independent SHA-256 of empty input",
+        "not_covered": [
+          "DigestUpdate before extraction",
+          "shorter successful partial extracts",
+          "repeated extraction and exhausted output",
+          "XOF streams",
+          "extracting state metadata"
+        ]
+      }
     }
   ]
 }
